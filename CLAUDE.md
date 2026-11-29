@@ -21,7 +21,7 @@
   ~1.600 chữ mẫu (gồm cả chữ giản thể), đúng khi chữ cần viết là chữ giống nhất (hoặc ngang ngửa, G_TIE), độ lệch ≤ G_ABS, VÀ không có đoạn nét
   thừa (kể cả đường nối giữa các nét) hay đoạn thiếu dài quá G_RUN / G_LRUN; từng nét được xê dịch ≤ G_SHIFT (chữ tay lệch
   theo bộ phận). Ngưỡng hiệu chỉnh bằng chữ viết mô phỏng (`.claude/harness.js`, chạy trong trình duyệt ở trang app).
-  Chấm nhầm → người học bấm "Tôi viết đúng mà" (tính Đúng, lưu mẫu ở localStorage `hanco-mau-cham-nham`, tải ở #viet-mau dạng
+  Chấm nhầm → người học bấm "Tôi viết đúng mà" (tính Đúng, lưu mẫu ở localStorage `hanco-mau-cham-nham`, thẻ #viet-mau (CHỈ quản trị thấy) tải dạng
   JSON: `ch` chữ/từ, `cell`/`cols` ô viết, `s` các nét toạ độ canvas, `r` kết quả chấm). Đang đăng nhập → mẫu còn TỰ GỬI về Quản trị → Chấm nhầm (mục "MẪU CHẤM NHẦM" ở phần Nhiều người dùng). Có tệp mẫu → chấm lại bằng
   `HC.gradeShape(nét thuộc ô, chữ)` để chỉnh ngưỡng; điểm tập viết chỉ ghi vào lịch khi bấm Tiếp.
   Sinh bằng `cd tools && python build_strokes.py` (dữ liệu gốc ở `tools/ref/hanzi-writer-data/`). 28 chữ hiếm chưa có dữ liệu → tự so.
@@ -158,7 +158,10 @@ Không có Cloud Functions → mọi kiểm soát nằm ở luật Firestore + t
   mẫu/ngày/máy (localStorage `hanco-cham-gui` {d, n}), mỗi lượt ≤ 20, còn thì gửi bù. Luật: thành viên "ok" + quản trị chỉ TẠO mẫu của mình; chỉ quản trị đọc,
   xóa, ghi kết luận `qd` appsai | appdung | bo + `qdt`. Quản trị → Chấm nhầm (`qtCham`): chữ viết tay (chữ mẫu mờ phía sau) cạnh chữ gốc, kết quả lúc báo +
   ngưỡng, "Chấm lại" bằng bộ chấm hiện tại (`chamRe`), lọc, xóa, "Tải mẫu đã kết luận" (dạng tệp #viet-mau + qd, ma, v — không uid/họ tên) để đưa Claude chỉnh
-  ngưỡng `gradeShape` (giữ đúng cả mẫu "appdung" — bộ thử chống chấm sai ngược). Xóa người → `chamWipe`. Màn người học chỉ nói mẫu "gửi đi để giúp app chấm đúng hơn".
+  ngưỡng `gradeShape` (giữ đúng cả mẫu "appdung" — bộ thử chống chấm sai ngược). Xóa người → `chamWipe`. Màn người học chỉ nói mẫu "gửi đi để giúp app chấm đúng hơn" (`chamNote`, chỉ khi đã lưu + đang đăng nhập).
+  NGƯỜI HỌC KHÔNG XEM ĐƯỢC MẪU (người dùng yêu cầu 29/11/2026): thẻ Tập viết → Mẫu chấm nhầm (`#viet-mau`, `sampleTab`) chỉ quản trị thấy (người học vào
+  `#viet-mau` → Viết theo lịch); mọi mẫu đổ về Quản trị → Chấm nhầm, ghi rõ người gửi (mã số + tên hiển thị + họ tên). Máy người học tự xóa mẫu đã gửi /
+  bỏ (`chamPrune`), giữ mẫu chưa gửi để gửi bù; mẫu viết lúc chưa đăng nhập không gửi (không biết chắc ai viết).
 - GÓP Ý CHO APP (người dùng yêu cầu 29/11/2026): người học (đã đăng ký xong) gửi ở Cài đặt → thẻ "Góp ý cho app" (`#caidat-gopy`, `gopyCard`; mở cả từ menu
   ảnh đại diện): loại (Báo lỗi / Muốn sửa / Muốn thêm / Nội dung sai / Khác), nội dung ≤ 2.000 ký tự, ≤ 10 ẢNH (`gopyShrink`: cạnh dài ≤ 1280px, webp/jpeg
   ≤ 150.000 ký tự/ảnh; máy tính dán Ctrl+V được). Firestore `hanco_gopy/{uid}_{giờ ms}` = {u, lo, nd, man màn đang xem trước khi vào Cài đặt (`gopyFrom`, đặt

@@ -6692,10 +6692,22 @@
     while (a.length > 150) a.shift();
     // bộ nhớ máy đầy → bỏ dần mẫu cũ nhất cho tới khi lưu được
     while (a.length) { try { localStorage.setItem(SAMPLE_KEY, JSON.stringify(a)); setTimeout(chamFlush, 0); return true; } catch (e) { if (a.length === 1) break; a.shift(); } }
-    toast("Không lưu được mẫu (bộ nhớ máy đầy). Vào Tập viết → Mẫu chấm nhầm, tải các mẫu về rồi xóa bớt.");
+    toast("Không lưu được mẫu chữ này (bộ nhớ máy đầy).");
     return false;
   }
   HC.saveSample = saveSample; // trò viết tay của kho khó (games.js) dùng cho nút "Tôi viết đúng mà"
+  // câu cảm ơn sau khi báo chấm nhầm (29/11/2026): người học không xem lại được mẫu (chỉ quản trị xem ở Quản trị → Chấm nhầm) → chỉ nói mẫu được gửi đi,
+  // và chỉ nói khi mẫu đã lưu + đang đăng nhập (chưa đăng nhập thì mẫu không được gửi). w = "Chữ này" | "Câu này" | "Chữ".
+  function chamNote(w, sv) { return sv && fb.user ? " " + w + " sẽ được gửi đi để giúp app chấm đúng hơn." : ""; }
+  HC.chamNote = chamNote;
+  // người học không có thẻ "Mẫu chấm nhầm" → mẫu đã gửi xong (g 1) / bỏ (g 2) xóa khỏi máy cho đỡ chật bộ nhớ; mẫu chưa gửi giữ lại để gửi bù.
+  // Máy quản trị giữ nguyên (thẻ Tập viết → Mẫu chấm nhầm vẫn hiện cho quản trị).
+  function chamPrune() {
+    if (!fb.user || isAdmin()) return;
+    var a = samples(), b = a.filter(function (x) { return !x.g; });
+    if (b.length === a.length) return;
+    try { if (b.length) localStorage.setItem(SAMPLE_KEY, JSON.stringify(b)); else localStorage.removeItem(SAMPLE_KEY); } catch (e) { }
+  }
   // gửi mẫu về kho chung hanco_cham để quản trị soát (28/11/2026, người dùng yêu cầu): hanco_cham/{uid}_{giờ ms} = {u, k, ch, cell, cols,
   // s (chuỗi JSON các nét — Firestore không cho mảng lồng mảng), r (chuỗi JSON kết quả chấm), t (giờ máy ISO), v (ngưỡng bộ chấm lúc đó), upd}
   // + quản trị ghi qd ("appsai" | "appdung" | "bo") + qdt. Người học chỉ TẠO mẫu của mình; chỉ quản trị đọc / kết luận / xóa (firestore.rules).
@@ -6713,6 +6725,7 @@
   }
   function chamFlush() {
     if (chamBusy || !fb.on || !fb.db || !fb.user || navigator.onLine === false || (!isAdmin() && tk.st !== "ok")) return;
+    chamPrune(); // mẫu đã gửi từ bản cũ (trước 29/11/2026) cũng được dọn
     var uid = fb.user.uid, c = jget(CHAM_LS), d = today();
     if (c.d !== d) c = { d: d, n: 0 };
     var todo = samples().filter(function (x) { return !x.g && (x.u == null || x.u === uid) && x.ch && x.s; });
@@ -6736,6 +6749,7 @@
       var cur = samples();
       cur.forEach(function (x) { var v = done[x.t + "|" + x.ch]; if (v) { x.g = v; if (x.u == null) x.u = uid; } });
       try { localStorage.setItem(SAMPLE_KEY, JSON.stringify(cur)); } catch (e) { }
+      chamPrune();
       if (todo.length === 20 && Object.keys(done).length === 20) setTimeout(chamFlush, 2000);
     });
   }
@@ -6781,7 +6795,8 @@
   function vWrite(v, args) {
     var tab = args[0] || "due", sec = tab === "chung" || TERM[tab] ? tab : null;
     if (sec) tab = "due";
-    var tabs = '<div class="row" style="margin-bottom:12px"><h1 style="margin:0">Tập viết</h1><span class="spacer"></span><a class="btn sm' + (tab === "due" ? " primary" : "") + '" href="#viet">Viết theo lịch</a><a class="btn sm' + (tab === "dahoc" ? " primary" : "") + '" href="#viet-dahoc">Chữ đã học</a><a class="btn sm' + (tab === "phieu" ? " primary" : "") + '" href="#viet-phieu">Phiếu in</a><a class="btn sm' + (tab === "net" ? " primary" : "") + '" href="#viet-net">Nét &amp; bút thuận</a>' + (samples().length || tab === "mau" ? '<a class="btn sm' + (tab === "mau" ? " primary" : "") + '" href="#viet-mau">Mẫu chấm nhầm</a>' : "") + "</div>";
+    if (tab === "mau" && !isAdmin()) tab = "due"; // mẫu chấm nhầm chỉ quản trị xem (29/11/2026, người dùng yêu cầu): người học không có thẻ này
+    var tabs = '<div class="row" style="margin-bottom:12px"><h1 style="margin:0">Tập viết</h1><span class="spacer"></span><a class="btn sm' + (tab === "due" ? " primary" : "") + '" href="#viet">Viết theo lịch</a><a class="btn sm' + (tab === "dahoc" ? " primary" : "") + '" href="#viet-dahoc">Chữ đã học</a><a class="btn sm' + (tab === "phieu" ? " primary" : "") + '" href="#viet-phieu">Phiếu in</a><a class="btn sm' + (tab === "net" ? " primary" : "") + '" href="#viet-net">Nét &amp; bút thuận</a>' + (isAdmin() && (samples().length || tab === "mau") ? '<a class="btn sm' + (tab === "mau" ? " primary" : "") + '" href="#viet-mau">Mẫu chấm nhầm</a>' : "") + "</div>";
     if (tab === "net") { v.innerHTML = tabs + strokeLesson(); return; }
     if (tab === "mau") return sampleTab(v, tabs);
     if (tab === "phieu") return sheet(v, tabs);
@@ -6865,13 +6880,13 @@
       $("#redo", v).onclick = function () { pad.clear(); pad.model(false); fb.classList.add("hide"); };
       $("#appeal", v).onclick = function () {
         tOK = true; combine(); $("#apl", v).classList.add("hide");
-        saveSample(it.key, firstRes, pad.size, "dung");
-        say('<div class="verdict ok">Đã tính là Đúng ✓</div><div class="muted">Cảm ơn bạn! Chữ này đã được lưu để chỉnh lại cách chấm (mục Tập viết → Mẫu chấm nhầm).</div>');
+        var sv = saveSample(it.key, firstRes, pad.size, "dung");
+        say('<div class="verdict ok">Đã tính là Đúng ✓</div><div class="muted">Cảm ơn bạn!' + chamNote("Chữ này", sv) + "</div>");
       };
       $("#appealno", v).onclick = function () {
         tOK = false; combine(); $("#apn", v).classList.add("hide"); pad.model(true);
-        saveSample(it.key, firstRes, pad.size, "sai");
-        say('<div class="verdict no">Đã tính là Sai ✗</div><div class="muted">Cảm ơn bạn! Chữ này đã được lưu để chỉnh lại cách chấm (mục Tập viết → Mẫu chấm nhầm). Chữ mẫu hiện mờ phía sau; chữ này sẽ được hỏi lại cuối lượt.</div>');
+        var sv = saveSample(it.key, firstRes, pad.size, "sai");
+        say('<div class="verdict no">Đã tính là Sai ✗</div><div class="muted">Cảm ơn bạn!' + chamNote("Chữ này", sv) + ' Chữ mẫu hiện mờ phía sau; chữ này sẽ được hỏi lại cuối lượt.</div>');
       };
       if (hasGt) {
         var fb2 = $("#fb2", v), chk2 = $("#chk2", v);
@@ -6900,13 +6915,13 @@
         };
         $("#appeal2", v).onclick = function () {
           gOK = true; combine(); $("#apl2", v).classList.add("hide");
-          saveSample(it.gt, gFirst, gpad.size, "dung");
-          say2('<div class="verdict ok">Đã tính dạng rút gọn là Đúng ✓</div><div class="muted">' + total() + " Chữ đã được lưu để chỉnh cách chấm (Tập viết → Mẫu chấm nhầm).</div>");
+          var sv = saveSample(it.gt, gFirst, gpad.size, "dung");
+          say2('<div class="verdict ok">Đã tính dạng rút gọn là Đúng ✓</div><div class="muted">' + total() + chamNote("Chữ", sv) + "</div>");
         };
         $("#appealno2", v).onclick = function () {
           gOK = false; combine(); $("#apn2", v).classList.add("hide"); gpad.model(true);
-          saveSample(it.gt, gFirst, gpad.size, "sai");
-          say2('<div class="verdict no">Đã tính dạng rút gọn là Sai ✗</div><div class="muted">' + total() + " Chữ đã được lưu để chỉnh cách chấm (Tập viết → Mẫu chấm nhầm).</div>");
+          var sv = saveSample(it.gt, gFirst, gpad.size, "sai");
+          say2('<div class="verdict no">Đã tính dạng rút gọn là Sai ✗</div><div class="muted">' + total() + chamNote("Chữ", sv) + "</div>");
         };
       }
     }
@@ -7094,7 +7109,7 @@
             if (rp) rp.onclick = function () {
               var sv = saveSample(s.han, gr, pad.size, "cau");
               wres = !allOk; beep(wres);
-              this.parentNode.innerHTML = '<span class="muted">' + (sv ? "Đã lưu câu này để chỉnh cách chấm (Tập viết → Mẫu chấm nhầm). Cảm ơn bạn!" : "Cảm ơn bạn!") + "</span>";
+              this.parentNode.innerHTML = '<span class="muted">' + "Cảm ơn bạn!" + chamNote("Câu này", sv) + "</span>";
               if (!wres) pad.model(true);
               sayS(wres ? '<div class="verdict ok">Đã tính là viết đúng hết ✓</div><div class="muted">Bấm “Xong câu này” để lưu.</div>' : '<div class="verdict no">Đã tính là còn chữ sai ✗</div><div class="muted">Không sao! Câu này sẽ được ôn lại sớm hơn. Bấm “Xong câu này” để lưu.</div>');
             };

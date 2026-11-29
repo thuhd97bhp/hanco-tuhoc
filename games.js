@@ -785,16 +785,16 @@
       };
       q("#appeal").onclick = function () {
         rec.fix(it); score++; HC.addXP(1, this); setScore(v, score);
-        if (firstG) HC.saveSample(it.key, firstG, pad.size, "dung");
+        var sv = !!firstG && HC.saveSample(it.key, firstG, pad.size, "dung");
         q("#apl").classList.add("hide");
-        say('<div class="verdict ok">Đã tính là Đúng ✓</div><div class="muted">Cảm ơn bạn! Chữ này đã được lưu để chỉnh lại cách chấm (Tập viết → Mẫu chấm nhầm).</div>');
+        say('<div class="verdict ok">Đã tính là Đúng ✓</div><div class="muted">Cảm ơn bạn!' + HC.chamNote("Chữ này", sv) + "</div>");
       };
       q("#appealno").onclick = function () {
         if (q("#apn").classList.contains("hide")) return; // đã bấm rồi → không trừ điểm lần nữa
         rec.unfix(it); score = Math.max(0, score - 1); setScore(v, score);
-        if (firstG) HC.saveSample(it.key, firstG, pad.size, "sai");
+        var sv = !!firstG && HC.saveSample(it.key, firstG, pad.size, "sai");
         q("#apn").classList.add("hide"); pad.model(true);
-        say('<div class="verdict no">Đã tính là Sai ✗</div><div class="muted">Cảm ơn bạn! Chữ này đã được lưu để chỉnh lại cách chấm (Tập viết → Mẫu chấm nhầm). Chữ mẫu hiện mờ phía sau, luyện thêm chữ này nhé: <span class="han">' + esc(it.key) + "</span></div>");
+        say('<div class="verdict no">Đã tính là Sai ✗</div><div class="muted">Cảm ơn bạn!' + HC.chamNote("Chữ này", sv) + ' Chữ mẫu hiện mờ phía sau, luyện thêm chữ này nhé: <span class="han">' + esc(it.key) + "</span></div>");
       };
     }
     // câu: xếp các chữ theo đúng thứ tự (câu dài: từng vế); đúng khi không bấm sai lần nào
