@@ -147,6 +147,11 @@
     messagingSenderId: "487484756352",
     appId: "1:487484756352:web:b85b86841630919ea8b165"
   };
+  // Đăng nhập Google CÙNG tên miền với app (29/11/2026): authDomain khác tên miền trang (web.app ≠ firebaseapp.com) → trình duyệt chặn bộ
+  // nhớ bên thứ ba (Chrome/Samsung Internet trên máy tính bảng, điện thoại) làm mất kết quả đăng nhập khi đổi tài khoản trong khung Google →
+  // bị trả về màn đăng nhập. Firebase Hosting có sẵn /__/auth/ ở mọi tên miền của dự án (cần thêm https://hanco-tuhoc.web.app/__/auth/handler
+  // vào "Authorized redirect URIs" của OAuth client trên Google Cloud). Bản GitHub Pages / máy thử giữ firebaseapp.com.
+  if (/^hanco-tuhoc\.(web\.app|firebaseapp\.com)$/.test(location.hostname)) FB_CONFIG.authDomain = location.hostname;
   // Tiết kiệm hạn mức (26/11/2026): gom thay đổi, ghi lên tài khoản tối đa ~1 lần / FB_GAP khi đang học; rời app / ẩn màn hình /
   // có mạng lại → ghi ngay; không có gì mới thì không ghi. KHÔNG đọc cả bản trước mỗi lần ghi: gộp (merge) với bản mới nhất nhận qua
   // onSnapshot (fb.rem, đã gộp vào S lúc nhận); chưa nhận bản nào từ máy chủ thì get() 1 lần. dirty = có thay đổi chưa lên tài khoản;
@@ -429,6 +434,7 @@
   HC.fbSignIn = function () {
     if (!fb.on) return toast("Chưa tải được phần đăng nhập. Kiểm tra mạng rồi tải lại trang.");
     var p = new firebase.auth.GoogleAuthProvider();
+    if (p.setCustomParameters) p.setCustomParameters({ prompt: "select_account" }); // luôn hiện danh sách tài khoản Google (đổi tài khoản không bị tự vào lại tài khoản cũ)
     ssSet(DN, "1"); // vừa bấm Đăng nhập (giữ được qua kiểu đăng nhập redirect)
     fb.auth.signInWithPopup(p).catch(function (e) {
       if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-environment" || e.code === "auth/cancelled-popup-request")) fb.auth.signInWithRedirect(p);
