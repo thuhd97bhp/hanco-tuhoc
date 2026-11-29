@@ -237,6 +237,41 @@ service cloud.firestore {
       }
     }
 
+    // GÓP Ý CHO APP (29/11/2026): hanco_gopy/{uid}_{giờ ms} = {u, lo loai|sua|them|nd|khac, nd nội dung, man màn hình liên quan, ver phiên bản app,
+    // may loại máy, na số ảnh 0–10, sz tổng độ dài ảnh, t giờ máy (ms), tt "moi", upd giờ máy chủ} + quản trị ghi tt moi|dang|xong|bo, tl trả lời,
+    // tlt giờ trả lời / đổi trạng thái, ax 1 = đã xóa ảnh. Ảnh: anh/{0..9} = {d data URL webp/jpeg ≤ 150.000 ký tự, upd} — tạo SAU góp ý, số < na.
+    // Thành viên "ok" (và quản trị) chỉ TẠO góp ý + ảnh của chính mình, ĐỌC của mình (truy vấn phải lọc u == mình). Không ai tự sửa / xóa,
+    // trừ quản trị (đọc mọi góp ý, đổi tt/tl/tlt/ax, xóa góp ý + ảnh).
+    function gopyPath(k) { return /databases/$(database)/documents/hanco_gopy/$(k); }
+    match /hanco_gopy/{k} {
+      allow read: if isAdmin() || (okMe() && resource.data.u == request.auth.uid);
+      allow create: if (isAdmin() || okMe()) && gopyNew(k, request.resource.data);
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tt', 'tl', 'tlt', 'ax'])
+        && request.resource.data.get('tt', 'moi') in ['moi', 'dang', 'xong', 'bo']
+        && request.resource.data.get('tl', '') is string && request.resource.data.get('tl', '').size() <= 2000
+        && request.resource.data.get('ax', 0) in [0, 1]
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['tlt']) || request.resource.data.tlt == request.time);
+      allow delete: if isAdmin();
+      function gopyNew(k, d) {
+        return d.keys().hasOnly(['u', 'lo', 'nd', 'man', 'ver', 'may', 'na', 'sz', 't', 'tt', 'upd']) && d.keys().hasAll(['u', 'lo', 'nd', 'man', 'ver', 'may', 'na', 'sz', 't', 'tt', 'upd'])
+          && d.u == request.auth.uid && k.matches(request.auth.uid + '_[0-9]{1,15}')
+          && d.lo in ['loi', 'sua', 'them', 'nd', 'khac'] && d.nd is string && d.nd.size() > 0 && d.nd.size() <= 2000
+          && d.man is string && d.man.size() <= 200 && d.ver is string && d.ver.size() <= 60 && d.may is string && d.may.size() <= 300
+          && d.na is int && d.na >= 0 && d.na <= 10 && d.sz is int && d.sz >= 0 && d.sz <= 1500000
+          && d.t is int && d.tt == 'moi' && d.upd == request.time;
+      }
+      match /anh/{n} {
+        allow read: if isAdmin() || (okMe() && get(gopyPath(k)).data.u == request.auth.uid);
+        allow create: if (isAdmin() || okMe()) && n in ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
+          && k.matches(request.auth.uid + '_[0-9]{1,15}') && exists(gopyPath(k))
+          && get(gopyPath(k)).data.u == request.auth.uid && int(n) < get(gopyPath(k)).data.na
+          && request.resource.data.keys().hasOnly(['d', 'upd']) && request.resource.data.keys().hasAll(['d', 'upd'])
+          && request.resource.data.d is string && request.resource.data.d.size() >= 100 && request.resource.data.d.size() <= 150000
+          && request.resource.data.d.matches('data:image/(webp|jpeg);base64,[A-Za-z0-9+/=]+') && request.resource.data.upd == request.time;
+        allow delete: if isAdmin();
+      }
+    }
+
     // ẢNH ĐẠI DIỆN (27/11/2026): hanco_anh/{uid} = {d ảnh data URL webp/jpeg ≤ 200.000 ký tự, v phiên bản (ms), upd giờ máy chủ}.
     // Thành viên "ok" đọc. Chỉ chủ ảnh (đang "ok") tạo / ĐỔI (ghi đè cả tài liệu → ảnh cũ mất). KHÔNG ai tự gỡ ảnh (người dùng yêu cầu):
     // chỉ quản trị xóa (khi xóa người). Dòng bảng xếp hạng có a = phiên bản ảnh (máy khác chỉ đọc lại ảnh khi a đổi).

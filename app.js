@@ -1263,7 +1263,8 @@
       fb.ref ? fb.ref.collection("sach").doc("info").get().catch(function () { return null; }) : null,
       fetch("dung-luong.json", { cache: "no-store" }).then(function (x) { return x.ok ? x.json() : null; }).catch(function () { return null; }),
       demPull(),
-      qtRef("hanco_sach", "info").get().catch(function () { return null; }) // kho hình sách chung (Bước 6)
+      qtRef("hanco_sach", "info").get().catch(function () { return null; }), // kho hình sách chung (Bước 6)
+      fb.db.collection("hanco_gopy").where("tt", "==", "moi").limit(30).get().catch(function () { return null; }) // số góp ý mới (29/11/2026)
     ]).then(function (r) {
       var users = r[0].docs.filter(function (d) { return d.id !== ADMIN_UID; }).map(function (d) {
         var x = d.data(); x.uid = d.id; x.taoMs = x.tao && x.tao.toMillis ? x.tao.toMillis() : (+x.upd || 0); return x;
@@ -1272,7 +1273,7 @@
         t: Date.now(), users: users, ma: r[1].exists ? r[1].data() : { so: {}, next: 1 }, dx: r[2].exists ? (r[2].data().ds || []) : [],
         kh: r[3].exists ? (r[3].data().kh || {}) : {}, dk: r[4].exists ? r[4].data() : { tran: 120, dem: 0, mo: true }, ch: r[5].exists ? r[5].data() : {}, msg: "",
         dem: r[6] && r[6].exists ? r[6].data() : {}, sach: r[7] && r[7].exists ? r[7].data() : {}, sachPub: r[10] && r[10].exists ? r[10].data() : {}, host: r[8] && +r[8].b > 0 ? r[8] : null,
-        real: QT && QT.real, realMsg: QT && QT.realMsg
+        real: QT && QT.real, realMsg: QT && QT.realMsg, gopyMoi: r[11] ? r[11].size : 0
       };
       if (!QT.ma.so) QT.ma.so = {};
       chungSet(QT.ch, true);
@@ -1534,14 +1535,15 @@
   function vAdmin(v, args) {
     if (!isAdmin()) { v.innerHTML = '<p class="sub">Chỉ quản trị viên mở được mục này.</p>'; return; }
     var sec = args[0] || "tong", ep = HC.epoch;
-    var tabs = [["tong", "Tổng quan"], ["nguoi", "Người học"], ["nhac", "Cần nhắc"], ["ten", "Họ tên"], ["cai", "Cài đặt"], ["sach", "Hình sách"], ["han", "Hạn mức"], ["bxh", "Xếp hạng"], ["anh", "Ảnh mặc định"], ["meo", "Cách nhớ"], ["cham", "Chấm nhầm"], ["nk", "Nhật ký"]];
+    var tabs = [["tong", "Tổng quan"], ["nguoi", "Người học"], ["nhac", "Cần nhắc"], ["ten", "Họ tên"], ["cai", "Cài đặt"], ["sach", "Hình sách"], ["han", "Hạn mức"], ["bxh", "Xếp hạng"], ["anh", "Ảnh mặc định"], ["meo", "Cách nhớ"], ["cham", "Chấm nhầm"], ["gopy", "Góp ý"], ["nk", "Nhật ký"]];
     v.innerHTML = '<div class="row"><h1 style="margin:0">Quản trị</h1><span class="spacer"></span><button class="btn sm ghost" type="button" id="qtre">Tải lại</button></div>' +
       '<nav class="qtnav" aria-label="Các mục quản trị">' + tabs.map(function (a) { return '<a class="btn sm" href="#qt-' + a[0] + '"' + (a[0] === sec ? ' aria-current="page"' : "") + ">" + a[1] + "</a>"; }).join("") + '</nav><div id="qtwarn"></div><div id="qtb"><p class="sub">Đang tải…</p></div>';
     var box = $("#qtb", v);
     function draw() {
       if (HC.epoch !== ep) return;
       try { qtWarn($("#qtwarn", v)); } catch (e) { }
-      try { ({ tong: qtTong, nguoi: qtNguoi, nhac: qtNhac, ten: qtTen, cai: qtCai, sach: qtSach, han: qtHan, bxh: qtBxh, anh: qtAnh, meo: qtMeo, cham: qtCham, nk: qtNk }[sec] || qtTong)(box, draw); } catch (e) { box.innerHTML = '<p class="tkmsg">Lỗi hiển thị: ' + esc(e && e.message) + "</p>"; }
+      var ga = $('.qtnav a[href="#qt-gopy"]', v); if (ga) ga.textContent = "Góp ý" + (QT && QT.gopyMoi ? " (" + (QT.gopyMoi >= 30 ? "30+" : QT.gopyMoi) + ")" : ""); // số góp ý mới (biết sau khi tải)
+      try { ({ tong: qtTong, nguoi: qtNguoi, nhac: qtNhac, ten: qtTen, cai: qtCai, sach: qtSach, han: qtHan, bxh: qtBxh, anh: qtAnh, meo: qtMeo, cham: qtCham, gopy: qtGopy, nk: qtNk }[sec] || qtTong)(box, draw); } catch (e) { box.innerHTML = '<p class="tkmsg">Lỗi hiển thị: ' + esc(e && e.message) + "</p>"; }
     }
     function load() {
       box.innerHTML = '<p class="sub">Đang tải…</p>';
@@ -1696,6 +1698,7 @@
       h += '<div class="card"><h2>Tự xóa đang BẬT</h2><p class="sub">Không học ' + n + " ngày → khóa; khóa thêm " + k + " ngày → xóa (cho đăng ký lại). Chỉ chạy khi bạn mở tab này. Đổi ở mục Cài đặt.</p>" +
         (soon.length ? '<ul class="qtls">' + soon.map(function (x) { return "<li><b>" + qtMa(x[0].uid) + "</b> " + esc(x[0].hoten || x[0].ten) + " — " + esc(x[1]) + "</li>"; }).join("") + "</ul>" : '<p class="sub">Chưa ai sắp bị tự khóa / tự xóa.</p>') + "</div>";
     }
+    if (QT.gopyMoi) h += '<div class="card"><h2>Góp ý mới</h2><p class="sub">Có <b>' + (QT.gopyMoi >= 30 ? "30+" : QT.gopyMoi) + '</b> góp ý mới của người học chưa xử lý.</p><a class="btn sm primary" href="#qt-gopy">Xem góp ý</a></div>';
     var tb = (QT.ch && QT.ch.tb) || null;
     h += '<div class="card"><h2>Thông báo chung đang hiện</h2>' + (tb && tb.h ? '<p class="tbh">' + tbHTML(tb.h) + '</p><p class="sub">Đăng lúc ' + hm(tb.t) + "</p>" : '<p class="sub">Không có. Đăng ở mục Cài đặt.</p>') + "</div>";
     try { h += qtHanSum(); } catch (e) { h += '<div class="card"><h2>Dung lượng &amp; hạn mức</h2><p class="sub">Chưa tính được (' + esc(e && e.message) + ").</p>" + qtLinks() + "</div>"; }
@@ -2752,6 +2755,7 @@
       '<button type="button" role="menuitem" data-avm="chon"><span class="avm-ic" aria-hidden="true">▦</span>Chọn ảnh có sẵn</button>' +
       (ms ? '<button type="button" role="menuitem" data-avm="cu"><span class="avm-ic" aria-hidden="true">↺</span>Dùng lại ảnh đã tải lên</button>' : "") +
       '<button type="button" role="menuitem" data-avm="doi"><span class="avm-ic" aria-hidden="true">⇪</span>' + (v > 0 ? (ms ? "Tải ảnh khác lên" : "Đổi ảnh đại diện") : "Tải ảnh đại diện lên") + "</button>" +
+      '<button type="button" role="menuitem" data-avm="gopy"><span class="avm-ic" aria-hidden="true">✉</span>Góp ý cho app</button>' +
       '<button type="button" role="menuitem" data-avm="tk"><span class="avm-ic" aria-hidden="true">⚙</span>Tài khoản &amp; cài đặt</button>' +
       '<hr><button type="button" role="menuitem" data-avm="out"><span class="avm-ic" aria-hidden="true">⇥</span>Đăng xuất</button>';
     document.body.appendChild(el);
@@ -2771,6 +2775,7 @@
       else if (k === "chon") avmPick();
       else if (k === "cu") avmUseOwn(mk);
       else if (k === "tk") HC.go("caidat");
+      else if (k === "gopy") HC.go("caidat-gopy");
       else if (k === "out") HC.fbSignOut(false).then(function (ok) { if (ok) toast("Đã đăng xuất. Tiến độ của bạn được cất riêng trên máy này"); });
     });
     function out(e) { if (!el.contains(e.target) && !btn.contains(e.target)) avMenuClose(); }
@@ -4567,6 +4572,7 @@
       if (hr >= 18 && sc >= 2) tbxAdd("chuoi:" + t0, "vl", "Hôm nay bạn chưa học. Ôn vài thẻ để giữ chuỗi " + sc + " ngày nhé!", "#home");
     } catch (e) { }
     tbxSao(false);
+    gopyCheck(false); gopyQtCheck(false); gopyUp(); // góp ý: trạng thái / trả lời mới, góp ý mới (quản trị), ảnh còn chờ gửi
   }
   HC.tbxScan = tbxScan;
   function tbxSao(force) {
@@ -4601,6 +4607,401 @@
     document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") tbxScan(); });
     setInterval(tbxScan, 600e3);
   } catch (e) { }
+
+  // ---------- GÓP Ý CHO APP (người dùng yêu cầu 29/11/2026) ----------
+  // Người học (đã đăng ký xong) gửi góp ý ở Cài đặt → "Góp ý cho app" (#caidat-gopy, mở cả từ menu ảnh đại diện). Firestore:
+  // hanco_gopy/{uid}_{giờ ms} = {u, lo, nd ≤ 2000 ký tự, man màn hình đang xem trước khi vào Cài đặt, ver phiên bản app (tên đệm sw.js), may loại máy,
+  //   na số ảnh (≤ GOPY_NA), sz tổng độ dài ảnh, t giờ máy ms, tt "moi", upd} + quản trị ghi tt/tl/tlt/ax. Ảnh: hanco_gopy/{mã}/anh/{0..9} = {d, upd},
+  //   nén ≤ GOPY_MAX ký tự / ảnh (cạnh dài ≤ 1280px), gửi SAU góp ý (luật đòi số ảnh < na). Ảnh chưa gửi được → giữ ở gopyCho (+ localStorage
+  //   GOPY_CHO nếu còn chỗ) rồi gửi lại khi có mạng / mở app / mở Cài đặt. Trần mỗi máy / ngày: GOPY_CAP góp ý, GOPY_ACAP ảnh (localStorage GOPY_LS {d, n, a}).
+  // Người học thấy trạng thái + trả lời; máy tự xem có gì mới ≤ 1 lần/giờ khi còn góp ý chưa xong → thông báo chuông (localStorage "hanco-gopy-<uid>"
+  //   {m {mã: dấu trạng thái đã thấy}, c ms lần xem}). Quản trị: tab Quản trị → Góp ý (qtGopy) + thông báo góp ý mới (GOPY_QT {t mốc upd, c}).
+  // Không thuộc S. Màn người học chỉ nói góp ý "gửi tới người làm app" (luật MÀN NGƯỜI HỌC).
+  var GOPY_LO = [["loi", "Báo lỗi"], ["sua", "Muốn sửa"], ["them", "Muốn thêm"], ["nd", "Nội dung sai (âm, nghĩa, câu…)"], ["khac", "Khác"]];
+  var GOPY_TT = { moi: "Đã nhận", dang: "Đang làm", xong: "Đã xong", bo: "Không làm" };
+  var GOPY_LS = "hanco-gopy-gui", GOPY_CHO = "hanco-gopy-cho", GOPY_QT = "hanco-gopy-qt", GOPY_CAP = 10, GOPY_ACAP = 30, GOPY_NA = 10, GOPY_MAX = 150000, GOPY_GAP = 3600e3;
+  var gopyFrom = "", gopyImgs = [], gopyLo = "loi", gopyTxt = "", gopyBusy = false, gopyCho = null, gopyUpBusy = false, appVer = "";
+  try { if (window.caches && caches.keys) caches.keys().then(function (ks) { var v = ks.filter(function (k) { return /^hanco-v\d+/.test(k); }).sort().pop(); if (v) appVer = v; }).catch(function () { }); } catch (e) { }
+  function gopyLoName(k) { for (var i = 0; i < GOPY_LO.length; i++) if (GOPY_LO[i][0] === k) return GOPY_LO[i][1]; return "Khác"; }
+  function gopyCan() { return !!(fb.on && fb.db && fb.user && (isAdmin() || tk.st === "ok")); }
+  function gopyCol() { return fb.db.collection("hanco_gopy"); }
+  function gopyMs(x) { return x && x.toMillis ? x.toMillis() : (+x || 0); }
+  function gopyCnt() { var c = jget(GOPY_LS); if (c.d !== today()) c = { d: today(), n: 0, a: 0 }; c.n = +c.n || 0; c.a = +c.a || 0; return c; }
+  function gopyMineKey() { return "hanco-gopy-" + (fb.user ? fb.user.uid : "khach"); }
+  function gopyMine() { var o = jget(gopyMineKey()); if (!o.m) o.m = {}; return o; }
+  function gopySig(x) { var tl = x.tl || ""; return (x.tt || "moi") + "|" + tl.length + ":" + tl.slice(0, 24); }
+  function gopyMay() {
+    var ua = navigator.userAgent || "", w = window.innerWidth || 0, h = window.innerHeight || 0, dpr = Math.round((window.devicePixelRatio || 1) * 100) / 100;
+    var b = /Edg\//.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /Firefox\/|FxiOS/.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "trình duyệt khác";
+    var os = /Android/.test(ua) ? "Android" : /iPhone|iPod/.test(ua) ? "iPhone" : /iPad/.test(ua) || (/Mac OS X/.test(ua) && navigator.maxTouchPoints > 1) ? "iPad" : /Mac OS X/.test(ua) ? "macOS" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "?";
+    var md = (ua.match(/Android[^;)]*;\s*([^;)]+?)(?:\s+Build[^;)]*)?\)/) || [])[1];
+    if (md && /^(K|wv)$/.test(md.trim())) md = "";
+    var s = "";
+    try { s = localSong() ? "phông MS Song" : "ảnh chữ"; } catch (e) { }
+    return [b + " · " + os + (md ? " (" + md.trim() + ")" : ""), "màn " + w + "×" + h + (dpr !== 1 ? " @" + dpr + "x" : ""), (w > h ? "ngang" : "dọc"), s, "viết " + (vietMode() === "tt" ? "trực tiếp" : "gián tiếp")].filter(Boolean).join(" · ").slice(0, 300);
+  }
+  // nén 1 ảnh: cạnh dài ≤ 1280px, webp (máy không mã hóa được webp → jpeg), ≤ GOPY_MAX ký tự
+  function gopyShrink(f) {
+    return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(f), im = new Image();
+      im.onload = function () {
+        try {
+          var w = im.naturalWidth, h = im.naturalHeight, d = "";
+          if (!w || !h) throw new Error("size");
+          var tries = [[1280, 0.72], [1280, 0.6], [1100, 0.55], [960, 0.5], [800, 0.45], [640, 0.4]];
+          for (var i = 0; i < tries.length; i++) {
+            var k = Math.min(1, tries[i][0] / Math.max(w, h)), cw = Math.max(1, Math.round(w * k)), chh = Math.max(1, Math.round(h * k));
+            var c = document.createElement("canvas"); c.width = cw; c.height = chh;
+            var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cw, chh);
+            g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+            g.drawImage(im, 0, 0, cw, chh);
+            d = c.toDataURL("image/webp", tries[i][1]);
+            if (d.indexOf("data:image/webp;base64,") !== 0) d = c.toDataURL("image/jpeg", tries[i][1]);
+            if (d.length <= GOPY_MAX) break;
+          }
+          URL.revokeObjectURL(url);
+          if (d.length > GOPY_MAX) return rej(new Error("big"));
+          if (!/^data:image\/(webp|jpeg);base64,/.test(d)) return rej(new Error("fmt"));
+          res(d);
+        } catch (e) { URL.revokeObjectURL(url); rej(e); }
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); rej(new Error("img")); };
+      im.src = url;
+    });
+  }
+  // xem ảnh to, có ‹ › chuyển ảnh (dùng cho cả người học lẫn quản trị)
+  function gopyView(list, i) {
+    list = list.filter(Boolean); if (!list.length) return;
+    i = Math.max(0, Math.min(i || 0, list.length - 1));
+    var m = avModal('<h2 class="gopy-vh">Ảnh <span data-gvn></span></h2><div class="gopy-big"><img alt="Ảnh kèm góp ý" data-gvi></div>' +
+      '<div class="row acts">' + (list.length > 1 ? '<button class="btn" type="button" data-gv="-1" aria-label="Ảnh trước">‹ Trước</button><button class="btn" type="button" data-gv="1" aria-label="Ảnh sau">Sau ›</button>' : "") + '<span class="spacer"></span><button class="btn" type="button" data-x>Đóng</button></div>');
+    m.el.classList.add("gopy-modal");
+    function show() { $("[data-gvi]", m.el).src = list[i]; $("[data-gvn]", m.el).textContent = list.length > 1 ? (i + 1) + " / " + list.length : ""; }
+    function step(d) { i = (i + d + list.length) % list.length; show(); }
+    $$("[data-gv]", m.el).forEach(function (b) { b.onclick = function () { step(+b.getAttribute("data-gv")); }; });
+    function key(e) { if (!m.el.isConnected) return document.removeEventListener("keydown", key); if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1); }
+    if (list.length > 1) document.addEventListener("keydown", key);
+    show();
+  }
+  HC.gopyView = gopyView;
+  // ảnh chưa gửi được: {mã góp ý: {u uid, a: [[số ảnh, data URL], …]}}
+  function gopyChoGet() {
+    if (!gopyCho) { try { gopyCho = JSON.parse(localStorage.getItem(GOPY_CHO) || "{}") || {}; } catch (e) { gopyCho = {}; } }
+    return gopyCho;
+  }
+  function gopyChoSave() {
+    var o = gopyChoGet();
+    try { if (Object.keys(o).length) localStorage.setItem(GOPY_CHO, JSON.stringify(o)); else localStorage.removeItem(GOPY_CHO); } catch (e) { } // đầy bộ nhớ → chỉ giữ trong lúc mở app
+  }
+  function gopyLeft(id) { var x = gopyChoGet()[id]; return x && x.a ? x.a.length : 0; }
+  // gửi các ảnh còn chờ (mỗi ảnh thử 2 lần; luật không cho ghi đè → bị từ chối thì xem ảnh đã có chưa)
+  function gopyUp(onStep) {
+    if (gopyUpBusy || !gopyCan() || navigator.onLine === false) return Promise.resolve(false);
+    var o = gopyChoGet(), uid = fb.user.uid, ids = Object.keys(o).filter(function (id) { return o[id].u === uid && o[id].a && o[id].a.length; });
+    if (!ids.length) return Promise.resolve(true);
+    gopyUpBusy = true;
+    var p = Promise.resolve(), ok = true;
+    ids.forEach(function (id) {
+      var x = o[id], ref = gopyCol().doc(id).collection("anh");
+      x.a.slice().forEach(function (a) {
+        p = p.then(function () {
+          if (!ok || !fb.user || fb.user.uid !== uid) { ok = false; return; }
+          function put(n) {
+            return ref.doc(String(a[0])).set({ d: a[1], upd: firebase.firestore.FieldValue.serverTimestamp() }).catch(function (e) {
+              if (e && e.code === "permission-denied") return ref.doc(String(a[0])).get().then(function (s) { if (!s.exists) throw e; });
+              if (n < 1) return put(n + 1);
+              throw e;
+            });
+          }
+          return put(0).then(function () {
+            x.a = x.a.filter(function (y) { return y[0] !== a[0]; });
+            if (!x.a.length) delete o[id];
+            gopyChoSave();
+            if (onStep) onStep(id, x.a.length);
+          }, function (e) { if (e && e.code === "permission-denied") { delete o[id]; gopyChoSave(); } else ok = false; }); // luật từ chối hẳn (góp ý đã bị xóa…) → bỏ
+        });
+      });
+    });
+    return p.then(function () { gopyUpBusy = false; return ok; }, function () { gopyUpBusy = false; return false; });
+  }
+  HC.gopyUp = gopyUp;
+  try { window.addEventListener("online", function () { setTimeout(function () { gopyUp(); }, 1500); }); } catch (e) { }
+  function gopyAddFiles(files, el) {
+    files = Array.prototype.slice.call(files || []).filter(function (f) { return f && /^image\//.test(f.type || ""); });
+    if (!files.length) return toast("Hãy chọn tệp ảnh (jpg, png, webp…)");
+    var room = GOPY_NA - gopyImgs.length;
+    if (room <= 0) return toast("Mỗi góp ý kèm tối đa " + GOPY_NA + " ảnh");
+    if (files.length > room) toast("Chỉ thêm " + room + " ảnh đầu (mỗi góp ý tối đa " + GOPY_NA + " ảnh)");
+    files = files.slice(0, room);
+    var st = el && $("#gpimgst", el), bad = 0, p = Promise.resolve();
+    if (st) st.textContent = "Đang nén ảnh…";
+    files.forEach(function (f) {
+      p = p.then(function () {
+        if (f.size > 25 * 1024 * 1024) { bad++; return; }
+        return gopyShrink(f).then(function (d) { if (gopyImgs.length < GOPY_NA) gopyImgs.push(d); }, function () { bad++; });
+      });
+    });
+    return p.then(function () {
+      if (bad) toast(bad + " ảnh không đọc được hoặc quá lớn, đã bỏ qua");
+      if (el && el.isConnected) gopyCard(el, true);
+    });
+  }
+  HC.gopyAddFiles = gopyAddFiles;
+  // thẻ "Góp ý cho app" ở Cài đặt
+  function gopyCard(el, keepList) {
+    if (!el) return;
+    var can = gopyCan(), c = gopyCnt(), list = keepList && $("#gplist", el) ? $("#gplist", el).innerHTML : "";
+    var h = '<h2>Góp ý cho app</h2><p class="sub">Bạn muốn app sửa chỗ nào, thêm gì, hay gặp lỗi? Viết vào đây (kèm ảnh chụp màn hình nếu có), góp ý được gửi tới người làm app để chỉnh sửa.</p>';
+    if (!can) { el.innerHTML = h + '<p class="tkmsg">Cần đăng nhập và đăng ký xong tài khoản mới gửi được góp ý.</p>'; return; }
+    h += '<div class="gopy-lo" role="radiogroup" aria-label="Loại góp ý">' + GOPY_LO.map(function (x) { return '<label class="gopy-chip"><input type="radio" name="gplo" value="' + x[0] + '"' + (gopyLo === x[0] ? " checked" : "") + "><span>" + esc(x[1]) + "</span></label>"; }).join("") + "</div>" +
+      '<div class="field"><label for="gpnd">Nội dung</label><textarea id="gpnd" maxlength="2000" rows="4" placeholder="Ví dụ: Ở màn Tập viết trên điện thoại, nút Tiếp bị che mất…">' + esc(gopyTxt) + '</textarea><small class="muted gopy-cnt" id="gpcnt">' + gopyTxt.length + ' / 2000</small></div>' +
+      '<div class="gopy-imgs">' + gopyImgs.map(function (d, i) { return '<figure class="gopy-th"><button type="button" class="gopy-thb" data-gpv="' + i + '" aria-label="Xem ảnh ' + (i + 1) + '"><img alt="" src="' + d + '"></button><button type="button" class="btn sm ghost gopy-x" data-gpx="' + i + '" aria-label="Bỏ ảnh ' + (i + 1) + '">✕</button></figure>'; }).join("") + "</div>" +
+      '<div class="row gopy-btns"><button type="button" class="btn" id="gpimg"' + (gopyImgs.length >= GOPY_NA ? " disabled" : "") + '>＋ Thêm ảnh (' + gopyImgs.length + "/" + GOPY_NA + ')</button><button type="button" class="btn primary" id="gpsend">Gửi góp ý</button><small class="muted" id="gpimgst" role="status"></small></div>' +
+      '<p class="muted gopy-note">App tự kèm màn hình bạn đang xem trước khi vào Cài đặt' + (gopyFrom ? ' (<b>' + esc(gopyScr(gopyFrom)) + "</b>)" : "") + ' và loại máy để dễ tìm lỗi. Mỗi máy gửi được tối đa ' + GOPY_CAP + " góp ý và " + GOPY_ACAP + " ảnh mỗi ngày (hôm nay đã gửi " + c.n + " góp ý, " + c.a + " ảnh)." + (window.innerWidth >= 900 ? " Trên máy tính có thể dán ảnh chụp màn hình (Ctrl+V) vào ô nội dung." : "") + "</p>" +
+      '<h3 class="gopy-h3">Góp ý đã gửi</h3><div id="gplist">' + (list || '<button type="button" class="btn sm" id="gpload">Xem góp ý đã gửi</button>') + "</div>";
+    el.innerHTML = h;
+    $$('[name="gplo"]', el).forEach(function (r) { r.onchange = function () { gopyLo = this.value; }; });
+    var ta = $("#gpnd", el);
+    ta.oninput = function () { gopyTxt = ta.value; $("#gpcnt", el).textContent = ta.value.length + " / 2000"; };
+    ta.addEventListener("paste", function (e) {
+      var it = e.clipboardData && e.clipboardData.items, fs = [];
+      if (!it) return;
+      for (var i = 0; i < it.length; i++) if (it[i].kind === "file" && /^image\//.test(it[i].type)) { var f = it[i].getAsFile(); if (f) fs.push(f); }
+      if (fs.length) { e.preventDefault(); gopyAddFiles(fs, el); }
+    });
+    $("#gpimg", el).onclick = function () {
+      var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.multiple = true; inp.style.display = "none";
+      inp.onchange = function () { var fs = inp.files; inp.remove(); if (fs && fs.length) gopyAddFiles(fs, el); };
+      document.body.appendChild(inp); inp.click();
+      setTimeout(function () { if (inp.isConnected) inp.remove(); }, 600e3);
+    };
+    $$("[data-gpx]", el).forEach(function (b) { b.onclick = function () { gopyImgs.splice(+b.getAttribute("data-gpx"), 1); gopyCard(el, true); }; });
+    $$("[data-gpv]", el).forEach(function (b) { b.onclick = function () { gopyView(gopyImgs, +b.getAttribute("data-gpv")); }; });
+    $("#gpsend", el).onclick = function () { gopySend(this, el); };
+    var ld = $("#gpload", el); if (ld) ld.onclick = function () { gopyList(el); };
+    if (!list && Object.keys(gopyMine().m).length) gopyList(el); // đã từng gửi → tự hiện danh sách (đọc vài tài liệu của mình)
+    gopyUp();
+  }
+  function gopyScr(h) { // tên màn hình dễ đọc cho dòng "màn hình đang xem"
+    var n = String(h || "home").split("-")[0], v = viewList().filter(function (x) { return x[0] === n; })[0];
+    return (v ? v[1] : n === "hoc" ? "Học mới" : n) + (h.indexOf("-") > 0 ? " (" + h.slice(h.indexOf("-") + 1) + ")" : "");
+  }
+  function gopySend(btn, el) {
+    if (gopyBusy) return;
+    if (!gopyCan()) return toast("Cần đăng nhập và đăng ký xong tài khoản mới gửi được góp ý");
+    var nd = gopyTxt.replace(/\s+$/, "").replace(/^\s+/, "");
+    if (!nd) { toast("Hãy viết nội dung góp ý"); try { $("#gpnd", el).focus(); } catch (e) { } return; }
+    var c = gopyCnt(), imgs = gopyImgs.slice();
+    if (c.n >= GOPY_CAP) return toast("Hôm nay máy này đã gửi " + GOPY_CAP + " góp ý. Mai bạn gửi tiếp nhé!");
+    if (imgs.length && c.a + imgs.length > GOPY_ACAP) return toast(GOPY_ACAP - c.a > 0 ? "Hôm nay máy này chỉ gửi thêm được " + (GOPY_ACAP - c.a) + " ảnh. Hãy bỏ bớt ảnh." : "Hôm nay máy này đã gửi đủ " + GOPY_ACAP + " ảnh. Bỏ ảnh để gửi chữ, hoặc mai gửi tiếp.");
+    if (navigator.onLine === false) return toast("Đang mất mạng. Có mạng lại rồi bấm Gửi nhé (nội dung vẫn giữ nguyên)");
+    var uid = fb.user.uid, ms = Date.now(), id = uid + "_" + ms, sz = imgs.reduce(function (s, d) { return s + d.length; }, 0);
+    var doc = { u: uid, lo: gopyLo, nd: nd.slice(0, 2000), man: String(gopyFrom || "").slice(0, 200), ver: String(appVer || "").slice(0, 60), may: gopyMay(), na: imgs.length, sz: sz, t: ms, tt: "moi", upd: firebase.firestore.FieldValue.serverTimestamp() };
+    gopyBusy = true; btn.disabled = true; btn.textContent = "Đang gửi…";
+    var st = $("#gpimgst", el);
+    gopyCol().doc(id).set(doc).then(function () {
+      c.n++; c.a += imgs.length; lsSet(GOPY_LS, JSON.stringify(c));
+      var o = gopyMine(); o.m[id] = gopySig(doc); lsSet(gopyMineKey(), JSON.stringify(o));
+      gopyImgs = []; gopyTxt = ""; gopyLo = "loi";
+      if (!imgs.length) return true;
+      gopyChoGet()[id] = { u: uid, a: imgs.map(function (d, i) { return [i, d]; }) }; gopyChoSave();
+      return gopyUp(function (gid, left) { if (gid === id && st && st.isConnected) st.textContent = "Đang gửi ảnh " + (imgs.length - left) + "/" + imgs.length + "…"; });
+    }).then(function (ok) {
+      gopyBusy = false;
+      toast(ok ? "Đã gửi góp ý. Cảm ơn bạn!" : "Đã gửi phần chữ; ảnh còn lại app sẽ tự gửi tiếp khi có mạng");
+      if (el.isConnected) { gopyCard(el); gopyList(el); }
+    }, function (e) {
+      gopyBusy = false; btn.disabled = false; btn.textContent = "Gửi góp ý";
+      toast("Chưa gửi được góp ý (" + tkErr(e) + "). Nội dung vẫn giữ nguyên, thử lại nhé.");
+    });
+  }
+  // danh sách góp ý của mình (đọc các tài liệu của mình; ghi nhận đã thấy trạng thái / trả lời → không báo lại)
+  function gopyList(el) {
+    var box = $("#gplist", el); if (!box || !gopyCan()) return;
+    box.innerHTML = '<p class="sub">Đang tải…</p>';
+    var uid = fb.user.uid;
+    gopyCol().where("u", "==", uid).get().then(function (q) {
+      if (!box.isConnected) return;
+      var L = []; q.forEach(function (d) { var x = d.data(); x.id = d.id; L.push(x); });
+      L.sort(function (a, b) { return (+b.t || 0) - (+a.t || 0); });
+      var o = gopyMine(), m = {}; L.forEach(function (x) { m[x.id] = gopySig(x); }); o.m = m; o.c = Date.now(); lsSet(gopyMineKey(), JSON.stringify(o));
+      if (!L.length) { box.innerHTML = '<p class="sub">Bạn chưa gửi góp ý nào.</p>'; return; }
+      box.innerHTML = '<div class="gopy-list">' + L.map(function (x) {
+        var tt = x.tt || "moi", left = gopyLeft(x.id), na = +x.na || 0;
+        return '<div class="gopy-it" data-gid="' + esc(x.id) + '"><div class="gopy-hd"><span class="chip">' + esc(gopyLoName(x.lo)) + '</span><span class="chip ' + (tt === "xong" ? "ok" : tt === "bo" ? "bad" : tt === "dang" ? "warn" : "") + '">' + GOPY_TT[tt] + '</span><small class="muted">' + hm(+x.t || 0) + "</small></div>" +
+          '<div class="gopy-nd">' + esc(x.nd || "") + "</div>" +
+          (na ? '<div class="gopy-meta">' + (x.ax ? '<span class="muted">' + na + " ảnh (đã được xóa sau khi xử lý)</span>" : '<button type="button" class="btn sm ghost" data-gpa="' + esc(x.id) + '" data-na="' + na + '">Xem ' + na + " ảnh</button>") + (left ? ' <span class="chip warn">còn ' + left + " ảnh chưa gửi xong</span>" : "") + '<div class="gopy-ths"></div></div>' : "") +
+          (x.tl ? '<div class="gopy-tl"><b>Trả lời:</b> ' + esc(x.tl) + (x.tlt ? ' <small class="muted">· ' + hm(gopyMs(x.tlt)) + "</small>" : "") + "</div>" : "") + "</div>";
+      }).join("") + "</div>";
+      $$("[data-gpa]", box).forEach(function (b) { b.onclick = function () { gopyThumbs(b, b.getAttribute("data-gpa"), +b.getAttribute("data-na")); }; });
+    }, function (e) { if (box.isConnected) box.innerHTML = '<p class="tkmsg">Chưa tải được (' + esc(tkErr(e)) + ').</p><button type="button" class="btn sm" id="gpload">Thử lại</button>', $("#gpload", el).onclick = function () { gopyList(el); }; });
+  }
+  // tải ảnh của 1 góp ý (đọc na tài liệu) → hình nhỏ, bấm xem to
+  function gopyImgsGet(id, na) {
+    var ref = gopyCol().doc(id).collection("anh"), ps = [];
+    for (var i = 0; i < na; i++) ps.push(ref.doc(String(i)).get().then(function (s) { return s.exists ? s.data().d : null; }, function () { return null; }));
+    return Promise.all(ps);
+  }
+  function gopyThumbs(btn, id, na) {
+    var wrap = btn.parentNode.querySelector(".gopy-ths"); if (!wrap) return;
+    btn.disabled = true; wrap.innerHTML = '<span class="muted">Đang tải ảnh…</span>';
+    return gopyImgsGet(id, na).then(function (ds) {
+      btn.remove();
+      var got = ds.filter(Boolean).length;
+      wrap.innerHTML = ds.map(function (d, i) { return d ? '<button type="button" class="gopy-thb" data-gvx="' + i + '" aria-label="Xem ảnh ' + (i + 1) + '"><img alt="" src="' + d + '"></button>' : ""; }).join("") +
+        (got < na ? '<span class="chip warn">thiếu ảnh ' + (na - got) + "/" + na + "</span>" : "");
+      $$("[data-gvx]", wrap).forEach(function (b) { b.onclick = function () { var L = ds.filter(Boolean); gopyView(L, L.indexOf(ds[+b.getAttribute("data-gvx")])); }; });
+      return ds;
+    });
+  }
+  // người học: góp ý có trạng thái / trả lời mới → thông báo chuông (≤ 1 lần/giờ, chỉ khi còn góp ý chưa xong / chưa xử lý)
+  function gopyCheck(force) {
+    try {
+      if (!gopyCan()) return;
+      var o = gopyMine(), ids = Object.keys(o.m);
+      if (!ids.length || !ids.some(function (id) { return !/^(xong|bo)\|/.test(o.m[id]); })) return;
+      if (!force && Date.now() - (+o.c || 0) < GOPY_GAP) return;
+      o.c = Date.now(); lsSet(gopyMineKey(), JSON.stringify(o));
+      var key = gopyMineKey(), uid = fb.user.uid;
+      gopyCol().where("u", "==", uid).get().then(function (q) {
+        if (gopyMineKey() !== key) return;
+        var o = gopyMine(), m = {};
+        q.forEach(function (d) {
+          var x = d.data(), id = d.id, s = gopySig(x), old = o.m[id]; m[id] = s;
+          if (old == null || old === s) return;
+          var day = new Date(+x.t || 0), dd = day.getDate() + "/" + (day.getMonth() + 1), tlNew = old.split("|")[1] !== s.split("|")[1] && x.tl;
+          var tl = String(x.tl || ""); if (tl.length > 120) tl = tl.slice(0, 117) + "…";
+          tbxAdd("gopy:" + id + ":" + gopyMs(x.tlt) + ":" + s, "qt", tlNew ? "Góp ý ngày " + dd + " của bạn vừa có trả lời: “" + tl + "”" : "Góp ý ngày " + dd + " của bạn: " + GOPY_TT[x.tt || "moi"] + ".", "#caidat-gopy");
+        });
+        o.m = m; lsSet(key, JSON.stringify(o));
+      }, function () { });
+    } catch (e) { }
+  }
+  // quản trị: góp ý mới (upd > mốc) → thông báo chuông (≤ 1 lần/giờ; lần đầu chỉ đặt mốc)
+  function gopyQtCheck(force) {
+    try {
+      if (!isAdmin() || !fb.db) return;
+      var o = jget(GOPY_QT);
+      if (!(+o.t > 0)) { lsSet(GOPY_QT, JSON.stringify({ t: Date.now(), c: Date.now() })); return; }
+      if (!force && Date.now() - (+o.c || 0) < GOPY_GAP) return;
+      o.c = Date.now(); lsSet(GOPY_QT, JSON.stringify(o));
+      gopyCol().where("upd", ">", new Date(+o.t)).limit(20).get().then(function (q) {
+        var o = jget(GOPY_QT), t = +o.t || 0;
+        q.forEach(function (d) {
+          var x = d.data(), u = gopyMs(x.upd); if (u > t) t = u;
+          if (x.u === ADMIN_UID) return;
+          var s = String(x.nd || "").replace(/\s+/g, " "); if (s.length > 100) s = s.slice(0, 97) + "…";
+          tbxAdd("gopyqt:" + d.id, "qt", "Góp ý mới (" + gopyLoName(x.lo) + (+x.na ? ", " + x.na + " ảnh" : "") + "): " + s, "#qt-gopy");
+        });
+        o.t = t; lsSet(GOPY_QT, JSON.stringify(o));
+      }, function () { });
+    } catch (e) { }
+  }
+  HC.gopyCheck = function () { gopyCheck(true); gopyQtCheck(true); };
+
+  // ---------- QUẢN TRỊ → GÓP Ý (29/11/2026) ----------
+  var qtGopyN = 50, QTG = { f: "chua", lo: "" };
+  function qtGopyWho(uid) {
+    if (uid === ADMIN_UID) return '<span class="num">000</span> (bạn)';
+    var u = QT && QT.users ? QT.users.filter(function (y) { return y.uid === uid; })[0] : null;
+    return '<span class="num">' + qtMa(uid) + "</span> " + esc(u ? u.ten || "?" : "(người đã xóa)") + (u && u.hoten ? ' <span class="muted">(' + esc(u.hoten) + ")</span>" : "");
+  }
+  function qtGopyTen(uid) { if (uid === ADMIN_UID) return "000"; var u = QT && QT.users ? QT.users.filter(function (y) { return y.uid === uid; })[0] : null; return qtMa(uid) + (u && u.ten ? " (" + u.ten + ")" : ""); }
+  function gopyStamp(t) { var d = new Date(+t || 0); return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + "-" + pad2(d.getHours()) + pad2(d.getMinutes()); }
+  function gopyItemQt(x) {
+    var tt = x.tt || "moi", na = +x.na || 0;
+    return '<div class="gopy-it qt" data-gk="' + esc(x.id) + '"><div class="gopy-hd"><span class="chip">' + esc(gopyLoName(x.lo)) + '</span><span class="chip ' + (tt === "xong" ? "ok" : tt === "bo" ? "bad" : tt === "dang" ? "warn" : "") + '">' + (tt === "moi" ? "Mới" : GOPY_TT[tt]) + '</span><small class="muted">' + hm(+x.t || 0) + "</small></div>" +
+      '<div class="gopy-who">' + qtGopyWho(x.u) + "</div>" +
+      '<div class="gopy-nd">' + esc(x.nd || "") + "</div>" +
+      '<div class="gopy-meta muted">' + (x.man ? 'Màn hình: <a href="#' + esc(x.man) + '">' + esc(gopyScr(x.man)) + "</a> · " : "") + esc(x.may || "") + (x.ver ? " · " + esc(x.ver) : "") + "</div>" +
+      (na ? '<div class="gopy-meta">' + (x.ax ? '<span class="muted">' + na + " ảnh (đã xóa ảnh)</span>" : '<button type="button" class="btn sm" data-gq="anh">Xem ' + na + ' ảnh</button><button type="button" class="btn sm ghost" data-gq="tai">Tải ảnh về máy</button> <small class="muted">~' + Math.round((+x.sz || 0) / 1024) + " KB</small>") + '<div class="gopy-ths"></div></div>' : "") +
+      '<div class="field"><label class="nsm" for="gtl-' + esc(x.id) + '">Trả lời người học' + (x.tlt ? ' <small class="muted">(lưu lúc ' + hm(gopyMs(x.tlt)) + ")</small>" : "") + '</label><textarea id="gtl-' + esc(x.id) + '" data-gtl maxlength="2000" rows="2">' + esc(x.tl || "") + "</textarea></div>" +
+      '<div class="row gopy-btns"><label class="nsm">Trạng thái <select data-gtt>' + ["moi", "dang", "xong", "bo"].map(function (k) { return '<option value="' + k + '"' + (k === tt ? " selected" : "") + ">" + (k === "moi" ? "Mới" : GOPY_TT[k]) + "</option>"; }).join("") + "</select></label>" +
+      '<button type="button" class="btn sm primary" data-gq="luu">Lưu</button><span class="spacer"></span><button type="button" class="btn sm ghost" data-gq="xoa">Xóa</button></div></div>';
+  }
+  function qtGopyDel(id, na, keepText) { // xóa ảnh (+ góp ý) trong 1 lô ghi
+    var b = fb.db.batch(), col = gopyCol();
+    for (var i = 0; i < na; i++) b.delete(col.doc(id).collection("anh").doc(String(i)));
+    if (keepText) b.update(col.doc(id), { ax: 1 }); else b.delete(col.doc(id));
+    return b.commit();
+  }
+  function qtGopy(box, redraw) {
+    box.innerHTML = '<p class="sub">Đang tải góp ý…</p>';
+    gopyCol().orderBy("upd", "desc").limit(qtGopyN).get().then(function (q) {
+      if (cur !== "qt-gopy") return;
+      var all = []; q.forEach(function (d) { var x = d.data(); x.id = d.id; all.push(x); });
+      var cnt = { moi: 0, dang: 0, xong: 0, bo: 0 }, kb = 0, nx = 0;
+      all.forEach(function (x) { cnt[x.tt || "moi"]++; if (+x.na && !x.ax) { kb += +x.sz || 0; if (x.tt === "xong" || x.tt === "bo") nx++; } });
+      QT.gopyMoi = cnt.moi;
+      var ga = document.querySelector('.qtnav a[href="#qt-gopy"]'); if (ga) ga.textContent = "Góp ý" + (cnt.moi ? " (" + cnt.moi + ")" : "");
+      lsSet(GOPY_QT, JSON.stringify({ t: Math.max(+jget(GOPY_QT).t || 0, all.length ? gopyMs(all[0].upd) : 0), c: Date.now() })); // đã xem → không báo lại các góp ý này
+      function opt(v, t, k) { return '<option value="' + v + '"' + (QTG[k] === v ? " selected" : "") + ">" + t + "</option>"; }
+      var vis = all.filter(function (x) { var tt = x.tt || "moi"; return (QTG.f === "" || (QTG.f === "chua" ? tt === "moi" || tt === "dang" : tt === QTG.f)) && (!QTG.lo || x.lo === QTG.lo); });
+      var h = '<div class="card"><h2>Góp ý của người học</h2><p class="sub">Người học gửi ở Cài đặt → Góp ý cho app (hoặc menu ảnh đại diện). Đổi trạng thái / viết trả lời rồi bấm <b>Lưu</b>: người học thấy trạng thái và trả lời ở danh sách góp ý của họ (và nhận thông báo, chậm tối đa khoảng 1 giờ). Muốn Claude sửa: bấm <b>Tải góp ý đang hiện (.md)</b> rồi gửi tệp (kèm ảnh tải về) cho Claude.</p>' +
+        '<p class="nsm">' + all.length + " góp ý mới nhất: <b>" + cnt.moi + "</b> mới · " + cnt.dang + " đang làm · " + cnt.xong + " đã xong · " + cnt.bo + " không làm. Ảnh đang lưu: ~" + (kb >= 1048576 ? (kb / 1048576).toFixed(1) + " MB" : Math.round(kb / 1024) + " KB") + " (Firestore miễn phí: 1 GB cho mọi dữ liệu).</p>" +
+        '<div class="row qtch-f"><label class="nsm">Trạng thái <select id="qgf">' + opt("chua", "Chưa xong (mới + đang làm)", "f") + opt("moi", "Mới", "f") + opt("dang", "Đang làm", "f") + opt("xong", "Đã xong", "f") + opt("bo", "Không làm", "f") + opt("", "Tất cả", "f") + "</select></label>" +
+        '<label class="nsm">Loại <select id="qglo">' + opt("", "Tất cả", "lo") + GOPY_LO.map(function (x) { return opt(x[0], x[1], "lo"); }).join("") + "</select></label></div>" +
+        '<div class="row gopy-btns"><button type="button" class="btn sm primary" id="qgdl"' + (vis.length ? "" : " disabled") + ">Tải góp ý đang hiện (.md)</button>" + (nx ? '<button type="button" class="btn sm" id="qgax">Xóa ảnh của ' + nx + " góp ý đã xong / không làm</button>" : "") + "</div></div>";
+      h += '<div class="gopy-list qt">' + (vis.length ? vis.map(gopyItemQt).join("") : '<p class="sub">Không có góp ý nào khớp bộ lọc.</p>') + "</div>";
+      if (all.length >= qtGopyN) h += '<div class="row"><button type="button" class="btn sm" id="qgmore">Xem thêm góp ý cũ hơn</button></div>';
+      box.innerHTML = h;
+      var byId = {}; all.forEach(function (x) { byId[x.id] = x; });
+      $("#qgf", box).onchange = function () { QTG.f = this.value; redraw(); };
+      $("#qglo", box).onchange = function () { QTG.lo = this.value; redraw(); };
+      var more = $("#qgmore", box); if (more) more.onclick = function () { qtGopyN += 50; redraw(); };
+      $("#qgdl", box).onclick = function () {
+        var md = "# Góp ý cho app Hán cổ tự học — tải ngày " + dateY(today()) + "\n\n" + vis.length + " góp ý (lọc: " + $("#qgf", box).selectedOptions[0].text + " · loại: " + $("#qglo", box).selectedOptions[0].text + "). Ảnh: bấm \"Tải ảnh về máy\" ở từng góp ý trong tab Quản trị → Góp ý.\n";
+        vis.slice().sort(function (a, b) { return (+a.t || 0) - (+b.t || 0); }).forEach(function (x, i) {
+          var na = +x.na || 0, st = gopyStamp(x.t);
+          md += "\n## " + (i + 1) + ". [" + gopyLoName(x.lo) + "] · " + (x.tt && x.tt !== "moi" ? GOPY_TT[x.tt] : "Mới") + " · " + hm(+x.t || 0) + " · người học " + qtGopyTen(x.u) + "\n\n" +
+            "- Màn hình: " + (x.man ? "#" + x.man + " (" + gopyScr(x.man) + ")" : "—") + "\n- Máy: " + (x.may || "—") + "\n- Phiên bản app: " + (x.ver || "—") + "\n" +
+            "- Ảnh: " + (na ? (x.ax ? na + " (đã xóa)" : na + " — tệp gopy-" + qtMa(x.u) + "-" + st + "-1…" + na + ".webp/.jpg") : "không") + "\n\n" +
+            String(x.nd || "").split(/\r?\n/).map(function (l) { return "> " + l; }).join("\n") + "\n" + (x.tl ? "\nĐã trả lời: " + x.tl + "\n" : "");
+        });
+        HC.download("gop-y-" + gopyStamp(Date.now()) + ".md", md);
+      };
+      var ax = $("#qgax", box); if (ax) ax.onclick = function () {
+        var L = all.filter(function (x) { return +x.na && !x.ax && (x.tt === "xong" || x.tt === "bo"); });
+        if (!confirm("Xóa ảnh của " + L.length + " góp ý đã xong / không làm? Phần chữ và trả lời vẫn giữ. Ảnh đã xóa không lấy lại được.")) return;
+        ax.disabled = true;
+        L.reduce(function (p, x) { return p.then(function () { return qtGopyDel(x.id, +x.na, true); }); }, Promise.resolve()).then(function () { toast("Đã xóa ảnh"); redraw(); }, function (e) { ax.disabled = false; toast(tkErr(e)); });
+      };
+      box.onclick = function (e) {
+        var b = e.target.closest("[data-gq]"); if (!b) return;
+        var c = b.closest("[data-gk]"), x = byId[c.getAttribute("data-gk")], a = b.getAttribute("data-gq"), na = +x.na || 0;
+        if (a === "anh") { gopyThumbs(b, x.id, na); return; }
+        if (a === "tai") {
+          b.disabled = true;
+          gopyImgsGet(x.id, na).then(function (ds) {
+            b.disabled = false; var n = 0;
+            ds.forEach(function (d, i) {
+              if (!d) return; n++;
+              setTimeout(function () { try { var l = document.createElement("a"); l.href = d; l.download = "gopy-" + qtMa(x.u) + "-" + gopyStamp(x.t) + "-" + (i + 1) + (d.indexOf("image/jpeg") > 0 ? ".jpg" : ".webp"); document.body.appendChild(l); l.click(); l.remove(); } catch (er) { } }, i * 350);
+            });
+            toast(n ? "Đang tải " + n + " ảnh về máy" + (n < na ? " (thiếu " + (na - n) + " ảnh)" : "") : "Chưa có ảnh nào (người gửi có thể chưa gửi xong ảnh)");
+          });
+          return;
+        }
+        if (a === "xoa") {
+          if (!b.classList.contains("sure")) { b.classList.add("sure"); b.textContent = "Bấm lần nữa để xóa"; setTimeout(function () { if (b.isConnected) { b.classList.remove("sure"); b.textContent = "Xóa"; } }, 4000); return; }
+          b.disabled = true;
+          qtGopyDel(x.id, x.ax ? 0 : na, false).then(function () { c.remove(); delete byId[x.id]; toast("Đã xóa góp ý"); }, function (er) { b.disabled = false; toast(tkErr(er)); });
+          return;
+        }
+        if (a === "luu") {
+          var tt = $("[data-gtt]", c).value, tl = $("[data-gtl]", c).value.replace(/^\s+|\s+$/g, "").slice(0, 2000);
+          if (tt === (x.tt || "moi") && tl === (x.tl || "")) { toast("Không có gì thay đổi"); return; }
+          b.disabled = true;
+          gopyCol().doc(x.id).update({ tt: tt, tl: tl, tlt: firebase.firestore.FieldValue.serverTimestamp() }).then(function () {
+            if ((x.tt || "moi") === "moi" && tt !== "moi" && QT.gopyMoi > 0) { QT.gopyMoi--; var gn = document.querySelector('.qtnav a[href="#qt-gopy"]'); if (gn) gn.textContent = "Góp ý" + (QT.gopyMoi ? " (" + QT.gopyMoi + ")" : ""); }
+            x.tt = tt; x.tl = tl; x.tlt = Date.now();
+            var nw = document.createElement("div"); nw.innerHTML = gopyItemQt(x); c.parentNode.replaceChild(nw.firstChild, c);
+            toast("Đã lưu");
+          }, function (er) { b.disabled = false; toast(tkErr(er)); });
+        }
+      };
+    }).catch(function (e) { if (cur === "qt-gopy") box.innerHTML = '<div class="card"><h2>Góp ý của người học</h2><p class="tkmsg">Chưa tải được (' + esc(tkErr(e)) + "). Luật Firestore mới (hanco_gopy) đã deploy chưa?</p></div>"; });
+  }
 
   // ---------- QUẢN TRỊ → CÁCH NHỚ (Bước 8): báo cáo "không phù hợp" + cách nhớ mới viết ----------
   var qtMeoN = 50;
@@ -5941,6 +6342,7 @@
       return;
     }
     GSC = null; // phạm vi trò chơi theo kỳ: chỉ vGames đặt lại
+    if (!/^caidat/.test(cur || "")) gopyFrom = cur || "home"; // góp ý: màn đang xem trước khi vào Cài đặt
     var h = (cur || "home").split("-");
     var name = h[0]; if (name !== "hoc" && !viewList().some(function (v) { return v[0] === name; })) name = "home"; // "hoc" không có trên thanh mục nhưng vẫn vào được (từ Việc hôm nay)
     renderMenu(name); renderStats();
@@ -6987,6 +7389,8 @@
       $$('[name="vmode"]', v).forEach(function (r) { r.onchange = function () { vietSet(this.value); toast(this.value === "tt" ? "Đã chọn viết trực tiếp trên màn hình (cho máy này)" : "Đã chọn viết gián tiếp — ra giấy (cho máy này)"); }; });
     }
     if (args && args[0] === "viet") HC.later(function () { var el = $("#viet-set", v); if (el) el.scrollIntoView(); }, 0);
+    if (cg) { cg.insertAdjacentHTML("beforeend", '<div class="card" id="gopy-set"></div>'); gopyCard($("#gopy-set", v)); } // góp ý cho app (29/11/2026)
+    if (args && args[0] === "gopy") HC.later(function () { var el = $("#gopy-set", v); if (el) el.scrollIntoView(); }, 0);
     var redraw = bindSched($("#lich", v));
     planPick($("#ky", v), function () { route(); });
     if (args && args[0] === "ky") HC.later(function () { var el = $("#ky", v); if (el) el.scrollIntoView(); }, 0);

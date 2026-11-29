@@ -832,6 +832,41 @@ a.li.pli { color: inherit; text-decoration: none; }
 .qtch-r .ok { color: var(--good); } .qtch-r .bad { color: var(--seal); }
 .qtch-b { flex-wrap: wrap; gap: 6px; }
 .chip.bad { background: var(--seal-soft); color: var(--seal); }
+/* Góp ý cho app (Cài đặt) + Quản trị → Góp ý */
+.gopy-lo { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.gopy-chip { display: inline-flex; cursor: pointer; max-width: 100%; }
+.gopy-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.gopy-chip span { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); font-size: 0.88rem; font-weight: 600; }
+.gopy-chip input:checked + span { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.gopy-chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+#gopy-set textarea, .gopy-it textarea { width: 100%; font: inherit; min-height: 4.5em; resize: vertical; }
+.gopy-cnt { display: block; text-align: right; }
+.gopy-imgs { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+.gopy-imgs:empty { display: none; }
+.gopy-th { margin: 0; position: relative; }
+.gopy-thb { display: block; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); cursor: zoom-in; overflow: hidden; }
+.gopy-thb img { display: block; width: 76px; height: 76px; object-fit: cover; }
+.gopy-x { position: absolute; top: -8px; right: -8px; min-width: 0; padding: 2px 7px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
+.gopy-btns { flex-wrap: wrap; gap: 8px; align-items: center; }
+.gopy-note { font-size: 0.85rem; margin-top: 8px; }
+.gopy-h3 { margin: 16px 0 6px; }
+.gopy-list { display: grid; gap: 10px; }
+.gopy-list.qt { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); margin-top: 10px; align-items: start; }
+.gopy-it { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); min-width: 0; }
+.gopy-hd { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gopy-nd { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+#gopy-set .gopy-nd { max-height: 10em; overflow-y: auto; }
+.gopy-it.qt .gopy-nd { max-height: 16em; overflow-y: auto; }
+.gopy-meta { font-size: 0.82rem; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gopy-ths { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.gopy-ths:empty { display: none; }
+.gopy-ths .gopy-thb img { width: 64px; height: 64px; }
+.gopy-tl { padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.92rem; }
+.gopy-who { font-size: 0.9rem; }
+.gopy-it .field { margin: 0; }
+.gopy-modal .box { max-width: min(1100px, 96vw); }
+.gopy-big { display: grid; place-items: center; margin: 6px 0 10px; }
+.gopy-big img { display: block; max-width: 100%; max-height: calc(100dvh - 200px); object-fit: contain; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
 /* giải thích từng chữ (tự soạn, ※) */
 .giai { display: grid; gap: 6px; padding-top: 8px; border-top: 1px dashed var(--line); }
 .giai[hidden] { display: none; }

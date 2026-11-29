@@ -103,7 +103,7 @@
   mục cũ mất hoặc đổi id. CẤM sửa/xóa mục cũ trong ids.json, đổi tên bộ câu hay đổi chữ chính của mục cũ (muốn gộp chữ
   thì thêm vào cột biến thể). Nếu buộc phải đổi id thì PHẢI viết ánh xạ id cũ → mới trong `normalize()` trước khi phát hành.
 - Quy tắc Firestore ở `firestore.rules` (từ Bước 3: thành viên trạng thái "ok" đọc/ghi `hanco_progress/{uid}` của mình + `backups/`;
-  quản trị đọc + xóa mọi người, không ghi đè; các bộ `hanco_users/ten/cfg/qt/sach/bxh/meo/bao` xem mục "Nhiều người dùng").
+  quản trị đọc + xóa mọi người, không ghi đè; các bộ `hanco_users/ten/cfg/qt/sach/bxh/meo/bao/cham/anh/gopy` xem mục "Nhiều người dùng").
   Thử luật bằng BỘ GIẢ LẬP (không đụng dự án thật) + `node .claude/test-rules.js` — PHẢI ĐẠT hết trước khi deploy luật.
   Deploy hosting không động tới Firestore; chỉ deploy rules khi được yêu cầu (`firebase deploy --only firestore:rules`).
   Mã mới cần luật mới → deploy luật rồi hosting ngay sau (luật lên trước vẫn an toàn vì quản trị luôn được phép).
@@ -159,6 +159,17 @@ Không có Cloud Functions → mọi kiểm soát nằm ở luật Firestore + t
   xóa, ghi kết luận `qd` appsai | appdung | bo + `qdt`. Quản trị → Chấm nhầm (`qtCham`): chữ viết tay (chữ mẫu mờ phía sau) cạnh chữ gốc, kết quả lúc báo +
   ngưỡng, "Chấm lại" bằng bộ chấm hiện tại (`chamRe`), lọc, xóa, "Tải mẫu đã kết luận" (dạng tệp #viet-mau + qd, ma, v — không uid/họ tên) để đưa Claude chỉnh
   ngưỡng `gradeShape` (giữ đúng cả mẫu "appdung" — bộ thử chống chấm sai ngược). Xóa người → `chamWipe`. Màn người học chỉ nói mẫu "gửi đi để giúp app chấm đúng hơn".
+- GÓP Ý CHO APP (người dùng yêu cầu 29/11/2026): người học (đã đăng ký xong) gửi ở Cài đặt → thẻ "Góp ý cho app" (`#caidat-gopy`, `gopyCard`; mở cả từ menu
+  ảnh đại diện): loại (Báo lỗi / Muốn sửa / Muốn thêm / Nội dung sai / Khác), nội dung ≤ 2.000 ký tự, ≤ 10 ẢNH (`gopyShrink`: cạnh dài ≤ 1280px, webp/jpeg
+  ≤ 150.000 ký tự/ảnh; máy tính dán Ctrl+V được). Firestore `hanco_gopy/{uid}_{giờ ms}` = {u, lo, nd, man màn đang xem trước khi vào Cài đặt (`gopyFrom`, đặt
+  ở `route`), ver tên đệm sw.js, may loại máy, na số ảnh, sz tổng độ dài ảnh, t, tt "moi", upd} + quản trị ghi tt moi|dang|xong|bo, tl trả lời, tlt, ax 1 = đã xóa
+  ảnh; ảnh ở `hanco_gopy/{mã}/anh/{0..9}` = {d, upd}, gửi SAU góp ý (luật: số ảnh < na, không ghi đè). Ảnh chưa gửi được giữ ở localStorage `hanco-gopy-cho`
+  rồi tự gửi lại (`gopyUp`: có mạng lại, `tbxScan`, mở Cài đặt). Trần mỗi máy/ngày 10 góp ý + 30 ảnh (`hanco-gopy-gui` {d, n, a}). Người học xem lại góp ý
+  của mình + trạng thái + trả lời; thông báo chuông khi có trả lời / đổi trạng thái (`gopyCheck`, ≤ 1 lần/giờ, chỉ khi còn góp ý chưa xong; localStorage
+  `hanco-gopy-<uid>` {m dấu đã thấy, c}). Luật: thành viên "ok" + quản trị chỉ TẠO của mình, ĐỌC của mình (truy vấn lọc u == mình); chỉ quản trị đổi
+  tt/tl/tlt/ax, xóa. Quản trị → Góp ý (`qtGopy`): lọc, xem ảnh (đọc khi bấm), trả lời + trạng thái, xóa, "Xóa ảnh của các góp ý đã xong / không làm",
+  "Tải góp ý đang hiện (.md)" + "Tải ảnh về máy" (để đưa Claude sửa; chỉ mã số + tên hiển thị); số góp ý mới ở tab + Tổng quan; thông báo góp ý mới
+  (`gopyQtCheck`, upd > mốc `hanco-gopy-qt`). Màn người học chỉ nói góp ý "gửi tới người làm app". Không thuộc `S`.
 - THÔNG BÁO (người dùng yêu cầu 27/11/2026): nút chuông `#tbxbtn` (số chưa đọc) cạnh nút ảnh, khung danh sách `tbxOpen`. Thêm thông báo CHỈ qua
   `tbxAdd(khóa riêng, loại tt|vl|qt|sao, chữ, "#địa chỉ" | "meo:<id>")` (trùng khóa → bỏ qua). Đang có: huy hiệu (`checkBadges`), lên cấp (`lvUp`),
   cúp tuần (`cupApply`), thông báo chung + ngày thi chung, còn 7/3/1/0 ngày tới ngày thi, thẻ cần ôn hôm nay, chuỗi sắp đứt (sau 18 giờ) — `tbxScan`
