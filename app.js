@@ -3235,7 +3235,7 @@
       if (up && i === up - 1 && i < n - 1) rows += '<li class="gdsep up" aria-hidden="true"><span>▲ Nhóm thăng hạng ▲</span></li>';
     });
     h += '<div class="card"><ol class="xhls gdls">' + rows + "</ol>" +
-      '<p class="sub gdft">' + (pool ? "Cả lớp " + n + " người thi chung 1 nhóm (dưới " + GD_POOL + " người) · top 3 nhận cúp tuần vàng · bạc · đồng" : "Nhóm " + n + " người") + " · tính XP từ 0 giờ thứ Hai · chốt 12 giờ trưa thứ Hai tuần sau.</p></div>" +
+      '<p class="sub gdft">' + (pool ? "Tính XP" : "Nhóm " + n + " người · tính XP") + " từ 0 giờ thứ Hai · chốt 12 giờ trưa thứ Hai tuần sau.</p></div>" +
       (pool ? '<div class="card" id="xhlw"><h2>Cúp tuần trước</h2><p class="sub">Đang tải…</p></div>' : "") + rules;
     box.innerHTML = h;
     return L;
