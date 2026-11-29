@@ -6137,9 +6137,11 @@
       v.innerHTML = hd("Từ mới " + (i + 1) + "/" + news.length) + '<div class="stage"><div class="fc ltq"><div class="big ' + lenCls(o.x) + '">' + esc(o.x) + '</div><div style="font-weight:700;font-size:1.2rem;color:var(--seal)">' + esc(o.g) + '</div><div style="font-weight:600">' + esc(o.am) + "</div>" + (m ? '<div class="muted">' + esc(m) + "</div>" : "") + '</div><div class="card" style="width:min(680px,100%)"><p class="sub" style="margin:0 0 4px">Ví dụ trong đề cương / đề thi:</p><div class="sent">' + ctx(o) + '</div></div><div class="row acts"><button class="btn" id="prev"' + (i ? "" : " disabled") + '>Trước</button><button class="btn primary" id="next">' + (i < news.length - 1 ? "Tiếp" : "Kiểm tra") + "</button></div></div>";
       $("#prev", v).onclick = function () { if (i) { i--; see(); } };
       $("#next", v).onclick = function () { if (i < news.length - 1) { i++; see(); } else { quiz = shuffle(news.slice()); qi = 0; askNew(); } };
+      toTop();
     }
     function askQ(o, label, cb) {
       v.innerHTML = hd(label) + '<div class="stage"><div class="card" style="width:min(680px,100%)"><div class="sent">' + ctx(o) + '</div><p class="sub" style="text-align:center">Chữ gạch chân thuộc loại từ nào?</p></div><div class="ltopts">' + GG.map(function (g, k) { return '<button class="btn" data-g="' + esc(g) + '">' + String.fromCharCode(65 + k) + ". " + esc(g) + "</button>"; }).join("") + '</div><div class="feedback" id="fb" role="status"></div></div>';
+      toTop();
       $$(".ltopts .btn", v).forEach(function (b) {
         b.onclick = function () {
           var ok = b.getAttribute("data-g") === o.g, fb = $("#fb", v);
@@ -6178,6 +6180,7 @@
     }
     if (news.length) see(); else askEx();
   }
+  function toTop() { try { window.scrollTo(0, 0); } catch (e) { } } // chuyển sang mục khác trong một màn → về đầu trang
   function runLearn(v, batch, onDone, sec, st) { // st = {p, i}: học tiếp nhóm 5 mục đang dở (bài dở) — p "quiz" = vào lại đầu Bước 2
     var chunks = []; for (var i = 0; i < batch.length; i += 5) chunks.push(batch.slice(i, i + 5));
     var ci = 0, ii = 0, phase = "see", quiz = [], qi = 0, firstOk = {}, total = batch.length, doneCount = 0;
@@ -6188,6 +6191,7 @@
       mark();
       v.innerHTML = head() + '<div class="stage"><div class="card" style="width:min(680px,100%)">' + detailHTML(it) + '</div><div class="row acts"><button class="btn" id="prev"' + (ii ? "" : " disabled") + '>Trước</button><button class="btn primary" id="next">' + (ii < chunks[ci].length - 1 ? "Tiếp" : "Kiểm tra 5 mục này") + '</button></div><div class="kbd">Phím → hoặc Enter để tiếp</div></div>';
       $("#next", v).onclick = nextSee; $("#prev", v).onclick = function () { if (ii) { ii--; see(); } };
+      toTop(); // mục mới hiện từ đầu trang, không giữ chỗ cuộn của mục trước (người dùng yêu cầu 29/11/2026)
     }
     function nextSee() { if (ii < chunks[ci].length - 1) { ii++; see(); } else startQuiz(); }
     function startQuiz() { phase = "quiz"; mark(); quiz = shuffle(chunks[ci]); qi = 0; ask(); }
@@ -6196,6 +6200,7 @@
       var opts = shuffle([it].concat(distract(it, 3, "am")));
       var qtext = it.type === "s" ? "Câu này đọc và dịch thế nào?" : "Chữ / từ này đọc và nghĩa là gì?";
       v.innerHTML = head() + '<div class="stage"><div class="fc"><span class="kind">' + kindLabel(it) + '</span><div class="big ' + lenCls(it.key) + '">' + esc(it.key) + '</div><div class="muted">' + qtext + '</div></div><div class="choices one">' + opts.map(function (o, k) { return '<button class="choice" data-k="' + k + '"><b>' + esc(it.type === "s" ? o.pa : o.am) + "</b><br><small>" + esc(it.type === "s" ? o.dn : meaningShort(o)) + "</small></button>"; }).join("") + '</div><div class="feedback" id="fb"></div></div>';
+      toTop();
       $$(".choice", v).forEach(function (b) {
         b.onclick = function () {
           var o = opts[+b.getAttribute("data-k")], ok = o === it;
@@ -6250,7 +6255,7 @@
       if (g === 2) flyXP(2, el);
       HC.after();
       i++; shown = false;
-      if (i < queue.length) render(); else finish();
+      if (i < queue.length) { render(); toTop(); } else finish(); // thẻ kế tiếp hiện từ đầu (bấm "Xem đáp án" thì không cuộn)
     }
     function finish() {
       v.innerHTML = '<div class="card result"><div class="score-big">' + done + '</div><h2>Đã ôn xong</h2><p class="sub">Thẻ nào nhớ rõ sẽ quay lại sau vài ngày, thẻ quên sẽ quay lại ngày mai.</p><div class="row" style="justify-content:center"><a class="btn primary" href="#viet">Tập viết</a><a class="btn" href="#choi">Trò chơi</a><a class="btn" href="#home">Trang chính</a></div></div>';
