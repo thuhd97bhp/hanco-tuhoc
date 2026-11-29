@@ -6703,7 +6703,8 @@
     return '<div class="lirow kr"><button type="button" class="li" data-open="' + it.id + '">' + g + '<span class="t">' + t + '</span><span class="chip">' + esc(kindLabel(it)) + "</span></button>" + (extra || "") + moreBtn(it.id) + "</div>";
   }
   function vKho(v, args) {
-    var tab = args[0] === "pl" ? "pl" : args[0] === "luyen" ? "luyen" : args[0] === "dahoc" ? "dahoc" : "kho", plId = tab === "pl" ? args[1] || "" : "", f = "all", renaming = false, adding = false;
+    var tab = args[0] === "pl" ? "pl" : args[0] === "luyen" ? "luyen" : args[0] === "dahoc" ? "dahoc" : args[0] === "in" ? "in" : "kho", plId = tab === "pl" ? args[1] || "" : "", f = "all", renaming = false, adding = false;
+    var isel = {}, ityp = "all", iam = false, iT = null; // thẻ In A4: mục đang chọn / lọc / kèm âm — tạm thời, không lưu vào S
     var SHOW = 5, MORE = 100, kN = SHOW, dt = "c", dq = "", dN = SHOW; // mỗi danh sách hiện 5 dòng; "Xem thêm" mở thêm tối đa 100 dòng; không lưu vào S
     function moreRow(total, n, key) {
       if (total <= SHOW) return "";
@@ -6723,6 +6724,7 @@
         return '<button type="button" class="btn sm' + (f === x[0] ? " primary" : "") + '" data-kf="' + x[0] + '" aria-pressed="' + (f === x[0]) + '">' + x[1] + ' <span class="num">' + cnt[x[0]] + "</span></button>";
       }).join("") + "</div>";
       h += '<p class="sub">Chữ, từ, câu, bộ thủ bạn tự đánh dấu là khó bằng nút ⋯ (ở Tra cứu, Câu, thẻ học, thẻ ôn, khung chi tiết). Kho khó KHÔNG đổi lịch ôn của thẻ.</p>';
+      if (all.length) h += '<p style="margin:0 0 8px"><a class="btn sm" href="#kho-in">🖨 In ra giấy A4</a></p>';
       h += '<div class="card"><div class="list">' + (list.length ? list.slice(0, kN).map(function (it) { return khoRowHTML(it, '<button type="button" class="more kx" data-kx="' + it.id + '" aria-label="Bỏ khỏi kho khó" title="Bỏ khỏi kho khó">✕</button>'); }).join("") + moreRow(list.length, kN, "k")
         : '<p class="sub" style="padding:8px">' + (all.length ? "Không có mục loại này trong kho." : "Kho đang trống. Bấm nút ⋯ cạnh một chữ, từ hay câu rồi chọn “☆ Thêm vào kho khó”.") + "</p>") + "</div></div>";
       var forget = HC.hard().filter(function (it) { return !isHard(it.id); });
@@ -6809,7 +6811,47 @@
       v.innerHTML = head() + '<div id="ksu"></div>';
       if (HC.khoSetup) HC.khoSetup($("#ksu", v), null, args[1] === "da" ? "da" : null); else $("#ksu", v).innerHTML = '<p class="sub">Chưa tải xong trò chơi, hãy tải lại trang.</p>';
     }
-    function draw() { if (tab === "kho") drawKho(); else if (tab === "dahoc") drawDa(); else if (tab === "luyen") drawLuyen(); else if (plId) drawPl(); else drawPls(); }
+    // thẻ In A4 (#kho-in): chọn mục trong kho khó → xếp mỗi chữ Hán vào 1 ô 2 cm, chữ của 1 từ liền nhau trên 1 hàng, ít trang nhất
+    function drawIn() {
+      var all = HC.hardList(), cnt = { all: all.length, c: 0, w: 0, s: 0, r: 0 }, L = HC.plList();
+      all.forEach(function (it) { if (cnt[it.type] != null) cnt[it.type]++; });
+      var list = ityp === "all" ? all : all.filter(function (it) { return it.type === ityp; });
+      var h = head() + '<div class="card a4sel"><div class="row"><a class="btn sm ghost" href="#kho">← Kho khó</a><h2 style="margin:0">In ra giấy A4</h2></div>';
+      h += '<p class="sub">Chọn mục cần in. App tự xếp mỗi chữ Hán vào 1 ô vuông 2 cm, chữ của cùng một từ nằm liền nhau trên một hàng (viền đậm bao cả từ), và tự cân để tốn ít giấy nhất: mỗi trang ' + A4C + " × " + A4R + " = " + (A4C * A4R) + " ô.</p>";
+      if (!all.length) { v.innerHTML = h + '<p class="sub">Kho khó đang trống. Bấm nút ⋯ cạnh một chữ, từ hay câu rồi chọn “☆ Thêm vào kho khó”.</p></div>'; return; }
+      h += '<div class="row kf tabs2" role="group" aria-label="Lọc">' + [["all", "Tất cả"], ["c", "Chữ"], ["w", "Từ"], ["s", "Câu"], ["r", "Bộ thủ"]].map(function (x) {
+        return '<button type="button" class="btn sm' + (ityp === x[0] ? " primary" : "") + '" data-if="' + x[0] + '" aria-pressed="' + (ityp === x[0]) + '">' + x[1] + ' <span class="num">' + cnt[x[0]] + "</span></button>";
+      }).join("") + "</div>";
+      h += '<div class="row a4tools"><button type="button" class="btn sm" id="iall">Chọn hết' + (ityp === "all" ? "" : " loại này") + ' <span class="num">(' + list.length + ')</span></button><button type="button" class="btn sm ghost" id="inone">Bỏ chọn hết</button>' + (L.length ? '<select id="ipl" aria-label="Chọn theo playlist"><option value="">+ Chọn theo playlist…</option>' + L.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.n) + " (" + p.ids.length + ")</option>"; }).join("") + "</select>" : "") + "</div>";
+      h += '<div class="plpick">' + (list.length ? list.map(function (it) { return '<label class="plck"><input type="checkbox" data-ic="' + it.id + '"' + (isel[it.id] ? " checked" : "") + '><span><b class="han">' + esc(itemTitle(it)) + "</b> " + esc(it.type === "s" ? it.pa : it.am) + '</span><span class="chip">' + esc(kindLabel(it)) + "</span></label>"; }).join("") : '<p class="sub" style="padding:8px">Không có mục loại này trong kho.</p>') + "</div>";
+      h += '<label class="plck a4am-ck"><input type="checkbox" id="iam"' + (iam ? " checked" : "") + '><span>In kèm âm Hán Việt nhỏ ở góc trên mỗi ô (không tốn thêm chỗ)</span></label>';
+      h += '<div class="row acts"><span class="sub a4sum" id="isum2"></span><span class="spacer"></span><button type="button" class="btn primary" id="iprint">🖨 In / Lưu PDF</button></div></div>';
+      h += '<div class="card"><h2>Xem trước</h2><p class="sub" id="isum"></p><div class="a4prev" id="iprev"></div>';
+      h += '<p class="sub">Khi in: chọn khổ giấy <b>A4</b>, hướng <b>dọc</b>, tỉ lệ <b>100%</b> (Mặc định — KHÔNG chọn “Vừa trang / Fit”), tắt “Đầu trang và chân trang” — như vậy mỗi ô mới đúng 2 cm. Muốn lưu thành tệp thì chọn máy in “Lưu dưới dạng PDF”.</p></div>';
+      v.innerHTML = h;
+      $("#iall", v).onclick = function () { list.forEach(function (it) { isel[it.id] = 1; }); drawIn(); };
+      $("#inone", v).onclick = function () { isel = {}; drawIn(); };
+      if ($("#ipl", v)) $("#ipl", v).onchange = function () { var k = this.value; if (!k) return; plIds(k).forEach(function (id) { isel[id] = 1; }); ityp = "all"; drawIn(); };
+      $("#iam", v).onchange = function () { iam = this.checked; drawPrev(); };
+      $("#iprint", v).onclick = function () { a4Print(selIds(), iam, this); };
+      drawPrev();
+    }
+    function selIds() { return HC.hardList().filter(function (it) { return isel[it.id]; }).map(function (it) { return it.id; }); }
+    function drawPrev() {
+      var box = $("#iprev", v); if (!box) return;
+      var ids = selIds(), pk = a4Pack(ids), sum;
+      if (!ids.length) sum = "Chưa chọn mục nào.";
+      else sum = "Đã chọn " + ids.length + " mục · " + pk.cells + " ô · " + pk.rows.length + " hàng → " + pk.pages + " trang A4 (trang cuối dùng " + (pk.rows.length - (pk.pages - 1) * A4R) + "/" + A4R + " hàng).";
+      $("#isum", v).textContent = sum;
+      $("#isum2", v).textContent = ids.length ? pk.cells + " ô · " + pk.pages + " trang A4" : "Chưa chọn mục nào";
+      $("#iprint", v).disabled = !ids.length;
+      var MAXP = 8;
+      box.innerHTML = ids.length ? a4HTML(pk, iam, MAXP) + (pk.pages > MAXP ? '<p class="sub">… và ' + (pk.pages - MAXP) + " trang nữa (khi in vẫn đủ).</p>" : "") : "";
+      a4Fix(box);
+      var z = Math.min(0.5, Math.max(0.2, (box.clientWidth - 4) / 794)); // 210 mm ≈ 794 px
+      box.style.setProperty("--a4z", z.toFixed(3));
+    }
+    function draw() { if (tab === "in") drawIn(); else if (tab === "kho") drawKho(); else if (tab === "dahoc") drawDa(); else if (tab === "luyen") drawLuyen(); else if (plId) drawPl(); else drawPls(); }
     function onClick(e) {
       var k = e.target.closest("[data-kf]"); if (k) { f = k.getAttribute("data-kf"); kN = SHOW; drawKho(); return; }
       var m = e.target.closest("[data-km]");
@@ -6819,6 +6861,7 @@
         if (!up) { var c = $(".kf", v); if (c) c.scrollIntoView({ block: "nearest" }); }
         return;
       }
+      var ik = e.target.closest("[data-if]"); if (ik) { ityp = ik.getAttribute("data-if"); drawIn(); return; }
       var dk = e.target.closest("[data-dt]"); if (dk) { dt = dk.getAttribute("data-dt"); dN = SHOW; drawDa(); return; }
       var st = e.target.closest("[data-ks]");
       if (st) { var sid = st.getAttribute("data-ks"), son = !isHard(sid); if (!son && HC.plList().some(function (p) { return p.ids.indexOf(sid) >= 0; }) && !confirm("Bỏ “" + itemTitle(ITEM[sid]) + "” khỏi kho khó? Mục này cũng rời mọi playlist.")) return; HC.toggleHard(sid, son); refreshHard(sid); toast(son ? "Đã thêm vào kho khó" : "Đã bỏ khỏi kho khó"); return; }
@@ -6827,11 +6870,75 @@
       var r = e.target.closest("[data-kr]");
       if (r) { HC.plToggle(plId, r.getAttribute("data-kr"), false); toast("Đã bớt khỏi playlist"); drawPl(); }
     }
+    function onChange(e) { // tick chọn mục in: chỉ vẽ lại phần xem trước (giữ chỗ cuộn của danh sách)
+      var c = e.target.closest ? e.target.closest("[data-ic]") : null; if (!c) return;
+      if (c.checked) isel[c.getAttribute("data-ic")] = 1; else delete isel[c.getAttribute("data-ic")];
+      clearTimeout(iT); iT = setTimeout(drawPrev, 120);
+    }
     v.addEventListener("click", onClick); // #view dùng chung mọi màn → gỡ khi rời màn
+    v.addEventListener("change", onChange);
     // ⋯ đổi kho / playlist khi đang ở màn này → vẽ lại (giữ chỗ cuộn); không vẽ lại khi đang gõ tên
     khoRender = function () { if (renaming) return; var y = window.scrollY; draw(); window.scrollTo(0, y); };
     draw();
-    return function () { khoRender = null; v.removeEventListener("click", onClick); };
+    return function () { khoRender = null; clearTimeout(iT); v.removeEventListener("click", onClick); v.removeEventListener("change", onChange); a4Off(); };
+  }
+  // ---- In A4 từ kho khó: ô 20 mm, lề giấy 5 mm → 10 cột × 14 hàng = 140 ô/trang ----
+  var A4C = 10, A4R = 14;
+  function a4Pack(ids) { // → {rows: [{u: [đơn vị…], f: số ô trống}], cells, pages}; đơn vị = các ô liền nhau [[chữ, âm]…] (1 từ / 1 chữ / 1 đoạn câu)
+    var rows = [], units = [], cells = 0;
+    ids.forEach(function (id) {
+      var it = ITEM[id]; if (!it) return;
+      var cs = chars(it.type === "s" ? it.han : it.key).filter(function (c) { return isHan(c) || c.codePointAt(0) >= 0x20000; }); // câu: bỏ dấu câu
+      if (!cs.length) return;
+      var am = String((it.type === "s" ? it.pa : it.am) || "").trim(), ams = cs.length === 1 ? [am] : am.replace(/[.,;:!?…“”"()«»\[\]–—]/g, " ").trim().split(/\s+/);
+      var u = cs.map(function (c, i) { return [c, ams.length === cs.length ? ams[i] : i ? "" : am]; });
+      cells += u.length;
+      if (u.length <= A4C) { units.push(u); return; }
+      for (var i = 0; i < u.length; i += A4C) { var part = u.slice(i, i + A4C); rows.push({ u: [part], f: A4C - part.length }); } // câu dài: các hàng liền nhau
+    });
+    // xếp: đơn vị dài trước, mỗi đơn vị vào hàng đầu tiên còn đủ chỗ (chữ lẻ lấp chỗ trống cuối hàng) → ít hàng nhất
+    units.map(function (u, i) { return { u: u, i: i }; }).sort(function (a, b) { return b.u.length - a.u.length || a.i - b.i; }).forEach(function (x) {
+      for (var r = 0; r < rows.length; r++) if (rows[r].f >= x.u.length) { rows[r].u.push(x.u); rows[r].f -= x.u.length; return; }
+      rows.push({ u: [x.u], f: A4C - x.u.length });
+    });
+    return { rows: rows, cells: cells, pages: Math.ceil(rows.length / A4R) };
+  }
+  HC.a4Pack = a4Pack;
+  function a4HTML(pk, am, maxPages) {
+    var h = "", np = Math.min(pk.pages, maxPages || pk.pages), img = !localSong(); // máy không có MS Song: ảnh chữ (img in được cả khi tắt “đồ họa nền”)
+    for (var p = 0; p < np; p++) {
+      h += '<div class="a4pg' + (am ? " a4am" : "") + '">' + pk.rows.slice(p * A4R, (p + 1) * A4R).map(function (row) {
+        return '<div class="a4r">' + row.u.map(function (u) {
+          return '<span class="a4u" style="width:' + (u.length * 20) + 'mm">' + u.map(function (c) {
+            return '<span class="a4c">' + (am && c[1] ? "<i>" + esc(c[1]) + "</i>" : "") + (img ? '<img src="han/' + hanKey(c[0]) + '.webp" alt="' + esc(c[0]) + '" data-ch="' + esc(c[0]) + '">' : "<b>" + esc(c[0]) + "</b>") + "</span>";
+          }).join("") + "</span>";
+        }).join("") + "</div>";
+      }).join("") + "</div>";
+    }
+    return h;
+  }
+  function a4Fix(box) { // chữ không có ảnh → hiện chữ (phông Tống dự phòng)
+    $$("img[data-ch]", box).forEach(function (im) {
+      var bad = function () { if (!im.parentNode) return; var b = document.createElement("b"); b.textContent = im.getAttribute("data-ch"); im.parentNode.replaceChild(b, im); };
+      if (im.complete && !im.naturalWidth) bad(); else im.onerror = bad;
+    });
+  }
+  function a4Off() { var o = document.getElementById("a4out"); if (o) o.parentNode.removeChild(o); document.documentElement.classList.remove("a4-on"); }
+  function a4Print(ids, am, btn) {
+    if (!ids.length) { toast("Chưa chọn mục nào"); return; }
+    a4Off();
+    var o = document.createElement("div"); o.id = "a4out"; o.setAttribute("aria-hidden", "true");
+    o.innerHTML = a4HTML(a4Pack(ids), am);
+    document.body.appendChild(o); a4Fix(o);
+    document.documentElement.classList.add("a4-on"); // chỉ có tác dụng khi in: ẩn mọi thứ trừ #a4out
+    var ims = $$("img", o), left = ims.length, done = false;
+    var go = function () { if (done) return; done = true; if (btn) btn.disabled = false; try { window.print(); } catch (e) { toast("Trình duyệt này không mở được hộp thoại in"); } };
+    if (!left) return go();
+    if (btn) btn.disabled = true;
+    toast("Đang chuẩn bị trang in…");
+    var one = function () { if (!--left) go(); };
+    ims.forEach(function (im) { if (im.complete) one(); else { im.addEventListener("load", one); im.addEventListener("error", one); } });
+    setTimeout(go, 10000); // mạng chậm: không chờ quá 10 giây
   }
 
   // ---------- LOOKUP ----------

@@ -1184,9 +1184,36 @@ html.gate .topbar { display: none; }
 .tklinks { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; font-size: 0.92rem; }
 .card.tk .row.acts .btn { flex: 1 1 auto; justify-content: center; }
 .qtl { max-height: 260px; overflow: auto; margin: 6px 0; padding-left: 28px; columns: 2 220px; }
+/* In A4 từ kho khó (#kho-in): ô 20 mm, lề giấy 5 mm → 10 × 14 ô/trang. Trang luôn nền trắng chữ đen (cả màn tối). */
+.a4tools { gap: 8px; margin: 6px 0; }
+.a4tools select { max-width: 100%; }
+.a4am-ck { grid-template-columns: auto minmax(0, 1fr); margin-top: 4px; }
+.a4am-ck > span:nth-child(2) { white-space: normal; }
+.a4sum { margin: 0; }
+.a4prev { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: flex-start; }
+.a4prev .a4pg { zoom: var(--a4z, 0.4); width: 210mm; height: 297mm; padding: 5mm; box-sizing: border-box; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); }
+.a4pg { width: 200mm; background: #fff; color: #000; }
+.a4r { display: flex; height: 20mm; }
+.a4u { display: flex; height: 20mm; flex: none; box-sizing: border-box; border: 0.4mm solid #000; }
+.a4c { flex: 1 1 0; min-width: 0; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.a4c + .a4c { border-left: 0.2mm dashed #888; }
+.a4c b { font-family: var(--f-han); font-weight: normal; font-size: 15mm; line-height: 1; color: #000; }
+.a4c img { display: block; width: 17.5mm; height: 17.5mm; }
+.a4c i { position: absolute; top: 0.5mm; left: 0.8mm; right: 0.8mm; font: normal 2.6mm/1.1 system-ui, "Segoe UI", Arial, sans-serif; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.a4am .a4c b { font-size: 13.5mm; padding-top: 2.6mm; }
+.a4am .a4c img { width: 15.5mm; height: 15.5mm; margin-top: 2.6mm; }
+#a4out { display: none; }
 @media print {
   .topbar, body::before, .noprint { display: none !important; }
   body { background: #fff; }
+  @page { size: A4 portrait; margin: 5mm; }
+  html.a4-on, html.a4-on body { background: #fff !important; margin: 0 !important; padding: 0 !important; min-height: 0 !important; }
+  html.a4-on body > *:not(#a4out) { display: none !important; }
+  html.a4-on #a4out { display: block !important; }
+  #a4out .a4pg { break-after: page; page-break-after: always; }
+  #a4out .a4pg:last-child { break-after: auto; page-break-after: auto; }
+  #a4out .a4r { break-inside: avoid; page-break-inside: avoid; }
+  #a4out * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 </style>
 
