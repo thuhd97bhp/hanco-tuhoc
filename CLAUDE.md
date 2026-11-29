@@ -117,8 +117,11 @@ Không có Cloud Functions → mọi kiểm soát nằm ở luật Firestore + t
   từng tài khoản, sessionStorage `hanco-dn`; `fbOwn` chạy TRƯỚC `fbAttach`: người khác đăng nhập → KHÔNG gộp (cất bản người trước); khách
   có tiến độ → hỏi gộp; máy bản cũ đang đăng nhập → tự nhận. "Đăng xuất và xóa tiến độ khỏi máy này".
 - TÀI KHOẢN (Bước 3): Google hoặc email + mật khẩu (xác nhận email); họ tên đầy đủ phải khớp danh sách (`nameKey`, dấu phải đúng; mỗi tên
-  1 tài khoản); trần số người; chưa đăng ký xong / bị khóa → cổng `html.gate` (chỉ màn tài khoản), khóa tức thì (nghe hồ sơ). `ADMIN_UID`
-  ghi cứng ở app.js + firestore.rules. Firestore: `hanco_users/{uid}` (ten, hoten, hk, email, st ok|khoa|xoa, tao, upd, tk), `hanco_ten/{khóa}`,
+  1 tài khoản); trần số người; chưa đăng ký xong / bị khóa → cổng `html.gate` (chỉ màn tài khoản), khóa tức thì (nghe hồ sơ). NĂM SINH (người dùng yêu cầu 29/11/2026): ô bắt buộc ở
+  cả 2 form đăng ký (`nsOk` 1920 → năm nay − 5), CHỈ người đăng ký mới (người cũ không bị hỏi, không tự thêm được); luật để `ns` KHÔNG bắt
+  buộc (máy bản cũ vẫn đăng ký được) + số nguyên 1900 → năm nay, người học không sửa được; CHỈ quản trị xem (cột + chi tiết + CSV), màn người
+  học không nói gì về việc ai xem. `ADMIN_UID`
+  ghi cứng ở app.js + firestore.rules. Firestore: `hanco_users/{uid}` (ten, hoten, hk, email, `ns` năm sinh, st ok|khoa|xoa, tao, upd, tk), `hanco_ten/{khóa}`,
   `hanco_cfg/dk` {tran, dem, mo} (ai cũng đọc), `hanco_qt/**` chỉ quản trị. localStorage `hanco-tk`, `hanco-dk`. `?emu` (chỉ localhost) =
   nối bộ giả lập (cách chạy ở file kế hoạch, mục "Cách làm việc").
 - QUẢN TRỊ (Bước 4): tab `qt` (chỉ quản trị thấy): tổng quan, người học (mã số 000/001… chỉ quản trị biết, `hanco_qt/ma`), chi tiết, khóa/mở/

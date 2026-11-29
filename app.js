@@ -648,7 +648,7 @@
 
   // ---------- TÀI KHOẢN (nhiều người dùng, Bước 3 — 26/11/2026) ----------
   // Chưa đăng nhập / chưa xác nhận email / chưa đăng ký xong / bị khóa → KHÓA giao diện: route() chỉ hiện màn tài khoản (tkView).
-  // Firestore (luật ở firestore.rules): hanco_users/{uid} hồ sơ {ten, hoten, hk, email, st, tao, upd}; hanco_ten/{khóa họ tên}
+  // Firestore (luật ở firestore.rules): hanco_users/{uid} hồ sơ {ten, hoten, hk, email, ns năm sinh (chỉ người đăng ký từ 29/11/2026, chỉ quản trị xem), st, tao, upd}; hanco_ten/{khóa họ tên}
   // danh sách họ tên thật {ten, uid|null} (không ai liệt kê được trừ quản trị); hanco_cfg/dk {tran, dem, mo}. Đăng ký = 1 transaction:
   // tạo hồ sơ + giữ tên + dem+1 (luật kiểm còn chỗ, tên còn trống, email đã xác nhận). Nghe hồ sơ theo thời gian thực → bị khóa là
   // ra màn "Tài khoản đang tạm khóa" ngay, ngắt đồng bộ. localStorage TK_LS = trạng thái hồ sơ lần gần nhất (mở app ngoại tuyến được);
@@ -778,8 +778,9 @@
     });
   }
   // hoàn tất đăng ký (email đã xác nhận / Google): tạo hồ sơ + giữ tên + dem+1 trong 1 transaction (luật kiểm lại tất cả)
-  function tkClaim(u, ten, hoten) {
-    ten = nameNorm(ten);
+  function tkClaim(u, ten, hoten, ns) {
+    ten = nameNorm(ten); ns = nsOk(ns);
+    if (!ns) return Promise.reject(new Error(NS_MSG));
     if (ten.length < 2 || ten.length > 30) return Promise.reject(new Error("Tên hiển thị dài 2–30 ký tự."));
     var db = fb.db, FV = firebase.firestore.FieldValue;
     return u.getIdToken(true).then(function () { return tkCheck(hoten); }).then(function (r) {
@@ -789,7 +790,7 @@
           var d = c.exists ? c.data() : {};
           if (!d.mo) throw new Error("Đăng ký đang tạm đóng. Liên hệ quản trị viên.");
           if (!((+d.dem || 0) < (+d.tran || 0))) throw new Error("App đã đủ người");
-          tx.set(uref, { ten: ten, hoten: r.ten, hk: r.k, email: u.email, st: "ok", tao: FV.serverTimestamp(), upd: Date.now() });
+          tx.set(uref, { ten: ten, hoten: r.ten, hk: r.k, email: u.email, ns: ns, st: "ok", tao: FV.serverTimestamp(), upd: Date.now() });
           tx.update(nref, { uid: u.uid, t: FV.serverTimestamp() });
           tx.update(cref, { dem: (+d.dem || 0) + 1 });
         });
@@ -799,12 +800,16 @@
       });
     }).then(function () { lsDel(DK_LS); toast("Đăng ký xong! Chào mừng " + ten); });
   }
+  // năm sinh (29/11/2026, chỉ người đăng ký mới): số 4 chữ số, 1920 → năm nay − 5. Trả số hoặc 0
+  var NS_MSG = "Hãy nhập năm sinh (4 chữ số, vd 1990).";
+  function nsOk(v) { var s = String(v == null ? "" : v).trim(), n = +s, y = new Date().getFullYear(); return /^\d{4}$/.test(s) && n >= 1920 && n <= y - 5 ? n : 0; }
+  function nsField(v) { return '<div class="field"><label for="tkns">Năm sinh</label><input id="tkns" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="bday-year" placeholder="vd 1990" required value="' + esc(v || "") + '"></div>'; }
   function tkPending(u) { try { var p = JSON.parse(lsGet(DK_LS)); return p && u && u.email && String(p.email).toLowerCase() === u.email.toLowerCase() ? p : null; } catch (e) { return null; } }
   // vừa xác nhận email: tự hoàn tất bằng thông tin đã điền lúc đăng ký (không bắt điền lại)
   function tkAutoClaim(u) {
     var p = tkPending(u); if (!p || tk.busy) return;
     tk.busy = true; tk.msg = "Đang hoàn tất đăng ký…"; route();
-    tkClaim(u, p.ten, p.hoten).then(function () { tk.busy = false; tk.msg = ""; }, function (e) { tk.busy = false; tk.msg = e.message && !e.code ? e.message : tkErr(e); if (tk.st === "dk") route(); });
+    tkClaim(u, p.ten, p.hoten, p.ns).then(function () { tk.busy = false; tk.msg = ""; }, function (e) { tk.busy = false; tk.msg = e.message && !e.code ? e.message : tkErr(e); if (tk.st === "dk") route(); });
   }
   function tkOut() {
     var u = fb.user;
@@ -830,7 +835,7 @@
       h = '<h1>Tạo tài khoản</h1>' + msg + '<form class="tkf" data-f="tao" novalidate>' +
         '<div class="field"><label for="tke">Email</label><input id="tke" type="email" autocomplete="email" inputmode="email" required></div>' +
         '<div class="field"><label for="tkt">Tên hiển thị</label><input id="tkt" type="text" maxlength="30" autocomplete="nickname" required><small>Người khác thấy tên này (vd bảng xếp hạng).</small></div>' +
-        '<div class="field"><label for="tkh">Họ tên đầy đủ của bạn</label><input id="tkh" type="text" maxlength="80" autocomplete="name" required><small>Gõ đúng họ tên thật, có dấu.</small></div>' +
+        '<div class="field"><label for="tkh">Họ tên đầy đủ của bạn</label><input id="tkh" type="text" maxlength="80" autocomplete="name" required><small>Gõ đúng họ tên thật, có dấu.</small></div>' + nsField("") +
         '<div class="field"><label for="tkp">Mật khẩu (ít nhất 6 ký tự)</label><div class="tkpw"><input id="tkp" type="password" autocomplete="new-password" minlength="6" required>' + eye + '</div></div>' +
         '<p class="sub">Sau khi bấm "Tạo tài khoản", mở email để xác nhận địa chỉ.</p>' +
         '<div class="row acts"><button class="btn primary" type="submit">Tạo tài khoản</button></div></form>' +
@@ -854,9 +859,9 @@
     } else if (st === "dk") {
       var p = tkPending(u) || {}, isG = u && u.providerData.some(function (x) { return x.providerId === "google.com"; });
       if (tk.busy) h = '<h1>Hoàn tất đăng ký</h1><p class="sub">Đang hoàn tất đăng ký…</p>';
-      else h = '<h1>Hoàn tất đăng ký</h1>' + msg + '<p class="sub">Tài khoản <b>' + esc(u && u.email) + '</b>' + (isG ? " (Google)" : "") + ' chưa đăng ký vào app. Điền 2 ô dưới đây.</p><form class="tkf" data-f="dk" novalidate>' +
+      else h = '<h1>Hoàn tất đăng ký</h1>' + msg + '<p class="sub">Tài khoản <b>' + esc(u && u.email) + '</b>' + (isG ? " (Google)" : "") + ' chưa đăng ký vào app. Điền các ô dưới đây.</p><form class="tkf" data-f="dk" novalidate>' +
         '<div class="field"><label for="tkt">Tên hiển thị</label><input id="tkt" type="text" maxlength="30" autocomplete="nickname" required value="' + esc(p.ten || (u && u.displayName ? String(u.displayName).slice(0, 30) : "")) + '"><small>Người khác thấy tên này (vd bảng xếp hạng).</small></div>' +
-        '<div class="field"><label for="tkh">Họ tên đầy đủ của bạn</label><input id="tkh" type="text" maxlength="80" autocomplete="name" required value="' + esc(p.hoten || "") + '"><small>Gõ đúng họ tên thật, có dấu.</small></div>' +
+        '<div class="field"><label for="tkh">Họ tên đầy đủ của bạn</label><input id="tkh" type="text" maxlength="80" autocomplete="name" required value="' + esc(p.hoten || "") + '"><small>Gõ đúng họ tên thật, có dấu.</small></div>' + nsField(p.ns) +
         '<div class="row acts"><button class="btn primary" type="submit">Hoàn tất đăng ký</button></div></form>' +
         '<p class="tklinks"><a href="#" data-out>Đăng xuất</a></p>';
     } else if (st === "khoa") {
@@ -882,7 +887,7 @@
     if (f) f.onsubmit = function (e) {
       e.preventDefault();
       var kind = f.getAttribute("data-f"), btn = $("[type=submit]", f), val = function (id) { var i = $(id, f); return i ? i.value : ""; };
-      var email = val("#tke").trim(), pw = val("#tkp"), ten = nameNorm(val("#tkt")), hoten = nameNorm(val("#tkh"));
+      var email = val("#tke").trim(), pw = val("#tkp"), ten = nameNorm(val("#tkt")), hoten = nameNorm(val("#tkh")), ns = nsOk(val("#tkns"));
       if (!fb.on) return show("Chưa tải được phần đăng nhập. Kiểm tra mạng rồi tải lại trang.");
       if (kind === "vao") {
         if (!email || !pw) return show("Hãy nhập email và mật khẩu.");
@@ -897,10 +902,11 @@
         if (!/^\S+@\S+\.\S+$/.test(email)) return show("Email chưa đúng dạng (vd ten@gmail.com).");
         if (ten.length < 2) return show("Tên hiển thị dài 2–30 ký tự.");
         if (nameKey(hoten).length < 2) return show("Hãy nhập họ tên đầy đủ của bạn.");
+        if (!ns) return show(NS_MSG);
         if (pw.length < 6) return show("Mật khẩu phải có ít nhất 6 ký tự.");
         busy(btn, true); show("Đang kiểm tra…");
         tkCheck(hoten).then(function () {
-          lsSet(DK_LS, JSON.stringify({ email: email, ten: ten, hoten: hoten, t: Date.now() }));
+          lsSet(DK_LS, JSON.stringify({ email: email, ten: ten, hoten: hoten, ns: ns, t: Date.now() }));
           ssSet(DN, "1");
           return fb.auth.createUserWithEmailAndPassword(email, pw);
         }).then(function (cr) {
@@ -910,8 +916,9 @@
       } else if (kind === "dk") {
         if (ten.length < 2) return show("Tên hiển thị dài 2–30 ký tự.");
         if (nameKey(hoten).length < 2) return show("Hãy nhập họ tên đầy đủ của bạn.");
+        if (!ns) return show(NS_MSG);
         busy(btn, true); show("Đang kiểm tra…");
-        tkClaim(u, ten, hoten).then(function () { tk.msg = ""; }, function (x) { busy(btn, false); show(err(x)); });
+        tkClaim(u, ten, hoten, ns).then(function () { tk.msg = ""; }, function (x) { busy(btn, false); show(err(x)); });
       }
     };
     if (st === "xac" && u) {
@@ -1688,10 +1695,11 @@
     try { h += qtHanSum(); } catch (e) { h += '<div class="card"><h2>Dung lượng &amp; hạn mức</h2><p class="sub">Chưa tính được (' + esc(e && e.message) + ").</p>" + qtLinks() + "</div>"; }
     box.innerHTML = h;
   }
-  var QT_COLS = [["ma", "Mã"], ["ten", "Tên hiển thị"], ["hoten", "Họ tên"], ["email", "Email"], ["last", "Học lần cuối"], ["sc", "Chuỗi"], ["xw", "XP tuần"], ["pct", "Lộ trình"], ["lag", "So với lịch"], ["due", "Quá hạn"], ["ex", "Thi thử"], ["st", "Trạng thái"]];
+  var QT_COLS = [["ma", "Mã"], ["ten", "Tên hiển thị"], ["hoten", "Họ tên"], ["ns", "Năm sinh"], ["email", "Email"], ["last", "Học lần cuối"], ["sc", "Chuỗi"], ["xw", "XP tuần"], ["pct", "Lộ trình"], ["lag", "So với lịch"], ["due", "Quá hạn"], ["ex", "Thi thử"], ["st", "Trạng thái"]];
   function qtSortVal(r, k) {
     if (k === "ma") return r.ma === "—" ? 1e9 : +r.ma;
     if (k === "ten" || k === "hoten" || k === "email") return String(r.u[k] || "").toLowerCase();
+    if (k === "ns") return +r.u.ns || 0;
     if (k === "st") return r.u.st || "";
     if (k === "last") return r.last || -1;
     var x = r[k]; return x == null ? -1e9 : x;
@@ -1709,8 +1717,8 @@
       '<div class="qtwrap"><table class="t qtt"><thead><tr>' + QT_COLS.map(function (c) { return '<th><button type="button" data-sk="' + c[0] + '">' + c[1] + (qtSort.k === c[0] ? (qtSort.d > 0 ? " ▲" : " ▼") : "") + "</button></th>"; }).join("") + "</tr></thead><tbody>" +
       (rows.length ? rows.map(function (r) {
         var u = r.u;
-        return "<tr><td class=\"num\">" + r.ma + '</td><td><button type="button" class="lnk" data-qu="' + esc(u.uid) + '">' + esc(u.ten || "(chưa đặt)") + "</button></td><td>" + esc(u.hoten || "") + "</td><td>" + esc(u.email || "") + "</td><td>" + qtLastTxt(r) + '</td><td class="num">' + r.sc + '</td><td class="num">' + fmt(r.xw) + '</td><td class="num">' + (r.pct == null ? "—" : r.pct + "%") + "</td><td>" + qtLagTxt(r) + '</td><td class="num">' + (r.due == null ? "—" : r.due) + '</td><td class="num">' + (r.ex == null ? "—" : r.ex) + "</td><td>" + qtStTxt(u.st) + "</td></tr>";
-      }).join("") : '<tr><td colspan="12" class="muted">Không có ai.</td></tr>') + "</tbody></table></div></div>";
+        return "<tr><td class=\"num\">" + r.ma + '</td><td><button type="button" class="lnk" data-qu="' + esc(u.uid) + '">' + esc(u.ten || "(chưa đặt)") + "</button></td><td>" + esc(u.hoten || "") + '</td><td class="num">' + (u.ns ? u.ns : "—") + "</td><td>" + esc(u.email || "") + "</td><td>" + qtLastTxt(r) + '</td><td class="num">' + r.sc + '</td><td class="num">' + fmt(r.xw) + '</td><td class="num">' + (r.pct == null ? "—" : r.pct + "%") + "</td><td>" + qtLagTxt(r) + '</td><td class="num">' + (r.due == null ? "—" : r.due) + '</td><td class="num">' + (r.ex == null ? "—" : r.ex) + "</td><td>" + qtStTxt(u.st) + "</td></tr>";
+      }).join("") : '<tr><td colspan="13" class="muted">Không có ai.</td></tr>') + "</tbody></table></div></div>";
     // lịch sử người bị xóa
     var dx = QT.dx.slice().sort(function (a, b) { return b.xoa - a.xoa; });
     h += '<div class="card"><h2>Lịch sử đã xóa</h2>' + (dx.length ? '<div class="qtwrap"><table class="t"><thead><tr><th>Mã</th><th>Họ tên</th><th>Tên hiển thị</th><th>Email</th><th>Đăng ký</th><th>Xóa</th><th>Cách</th></tr></thead><tbody>' +
@@ -1725,10 +1733,10 @@
     $("#qtcsv", box).onclick = function () { qtCSV(rows); };
   }
   function qtCSV(rows) {
-    var out = [["Mã", "Tên hiển thị", "Họ tên", "Email", "Ngày đăng ký", "Học lần cuối", "Chuỗi ngày", "XP", "XP tuần", "Lộ trình (%)", "Chậm (+) / nhanh (−) mục", "Thẻ quá hạn", "Thi thử cao nhất", "Trạng thái"]];
+    var out = [["Mã", "Tên hiển thị", "Họ tên", "Năm sinh", "Email", "Ngày đăng ký", "Học lần cuối", "Chuỗi ngày", "XP", "XP tuần", "Lộ trình (%)", "Chậm (+) / nhanh (−) mục", "Thẻ quá hạn", "Thi thử cao nhất", "Trạng thái"]];
     rows.forEach(function (r) {
       var u = r.u;
-      out.push([r.ma === "—" ? "" : '="' + r.ma + '"', u.ten || "", u.hoten || "", u.email || "", u.taoMs ? hm(u.taoMs) : "", r.last ? dateY(r.last) : "", r.sc, r.xp, r.xw, r.pct == null ? "" : r.pct, r.lag == null ? "" : r.lag, r.due == null ? "" : r.due, r.ex == null ? "" : r.ex, u.st === "khoa" ? "đang khóa" : u.st === "xoa" ? "đã chặn" : "đang học"]);
+      out.push([r.ma === "—" ? "" : '="' + r.ma + '"', u.ten || "", u.hoten || "", u.ns || "", u.email || "", u.taoMs ? hm(u.taoMs) : "", r.last ? dateY(r.last) : "", r.sc, r.xp, r.xw, r.pct == null ? "" : r.pct, r.lag == null ? "" : r.lag, r.due == null ? "" : r.due, r.ex == null ? "" : r.ex, u.st === "khoa" ? "đang khóa" : u.st === "xoa" ? "đã chặn" : "đang học"]);
     });
     var csv = "﻿" + out.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(","); }).join("\r\n");
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -1749,7 +1757,7 @@
     function show(t, src) {
       if (!document.body.contains(el)) return;
       var t0 = today(), h = "<h2>" + qtMa(uid) + " · " + esc(u.ten || "") + " " + qtStTxt(u.st) + "</h2>";
-      h += "<p>Họ tên: <b>" + esc(u.hoten || "") + "</b><br>Email: " + esc(u.email || "") + "<br>Đăng ký: " + (u.taoMs ? hm(u.taoMs) : "—") + "</p>";
+      h += "<p>Họ tên: <b>" + esc(u.hoten || "") + "</b><br>Năm sinh: " + (u.ns ? u.ns : "— (đăng ký trước khi có ô năm sinh)") + "<br>Email: " + esc(u.email || "") + "<br>Đăng ký: " + (u.taoMs ? hm(u.taoMs) : "—") + "</p>";
       if (!t) h += '<p class="sub">Người này chưa có số liệu học nào.</p>';
       else {
         var r = qtRow({ uid: uid, tk: t, st: u.st }), n = t.n || {};

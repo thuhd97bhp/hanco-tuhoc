@@ -2,7 +2,7 @@ rules_version = '2';
 // Luật Firestore app Hán cổ tự học — nhiều người dùng (Bước 3, 26/11/2026). Bản luật cũ (chỉ chủ đọc/ghi tiến độ) cất ở
 // tools/backup/20261126-211811-buoc3/firestore.rules để quay lại được.
 // - Quản trị viên (mã 000) = uid ghi cứng dưới đây (giống ADMIN_UID trong app.js; uid không phải bí mật). Luôn được phép.
-// - hanco_users/{uid}: hồ sơ {ten (tên hiển thị), hoten (họ tên trong danh sách), hk (khóa họ tên), email, st "ok"|"khoa"|"xoa",
+// - hanco_users/{uid}: hồ sơ {ten (tên hiển thị), hoten (họ tên trong danh sách), hk (khóa họ tên), email, ns (năm sinh, chỉ người đăng ký từ 29/11/2026; không bắt buộc để máy bản cũ vẫn đăng ký được), st "ok"|"khoa"|"xoa",
 //   tao, upd, tk}. Chỉ chính mình + quản trị đọc. Tự tạo khi đăng ký (đúng khuôn, email đã xác nhận, giữ tên + chỗ cùng lúc);
 //   tự sửa chỉ ten/tk/upd; st chỉ quản trị đổi.
 // - hanco_ten/{khóa họ tên}: {ten, uid|null, t}. Danh sách họ tên thật do quản trị dán. Không ai liệt kê được (trừ quản trị);
@@ -69,8 +69,9 @@ service cloud.firestore {
         let k = d.hk;
         let c0 = get(cfgPath()).data;
         return request.auth.token.email_verified == true
-          && d.keys().hasOnly(['ten', 'hoten', 'hk', 'email', 'st', 'tao', 'upd'])
+          && d.keys().hasOnly(['ten', 'hoten', 'hk', 'email', 'st', 'tao', 'upd', 'ns'])
           && d.keys().hasAll(['ten', 'hoten', 'hk', 'email', 'st', 'tao', 'upd'])
+          && (!('ns' in d) || (d.ns is int && d.ns >= 1900 && d.ns <= request.time.year()))
           && d.st == 'ok' && d.tao == request.time && d.upd is int
           && d.email == request.auth.token.email
           && tenOk(d.ten)
