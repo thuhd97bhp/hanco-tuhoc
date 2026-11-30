@@ -27,11 +27,11 @@
   function setScore(v, s, extra) { var e = v.querySelector("#gs"); if (e) e.textContent = "Điểm " + s; var t = v.querySelector("#gt"); if (t && extra != null) t.textContent = extra; }
   function finish(v, g, score, opts) {
     opts = opts || {};
-    var best = HC.setBest(g.id, score, opts.lowerBetter ? false : true);
+    var best = opts.noBest ? false : HC.setBest(g.id, score, opts.lowerBetter ? false : true); // noBest: lượt không tính kỷ lục (kho khó "Tất cả")
     var bonus = opts.bonus != null ? opts.bonus : Math.max(2, Math.round(score / 2));
     if (opts.rec && opts.rec.good_.length && !opts.rec.bad_.length && HC.perfect) HC.perfect(); // kỷ lục "bài không sai câu nào" (Bước 7)
     HC.addXP(bonus); HC.after();
-    v.innerHTML = '<div class="card result pop"><div class="muted">' + esc(g.name) + '</div><div class="score-big">' + esc(opts.label || score) + "</div>" + (best ? '<span class="chip ok">Kỷ lục mới!</span>' : '<span class="muted">Kỷ lục: ' + esc(HC.state().best[g.id]) + "</span>") + "<p>" + esc(opts.msg || "") + "</p>" + recHTML(opts.rec) + '<p class="muted">+' + bonus + ' XP thưởng</p><div class="row" style="justify-content:center"><button class="btn primary" id="again">Chơi lại</button><a class="btn" href="' + (g.back || "#choi") + '">' + (g.backTxt || (g.back ? "Bài ôn khác" : "Trò khác")) + '</a><a class="btn" href="#home">Trang chính</a></div></div>';
+    v.innerHTML = '<div class="card result pop"><div class="muted">' + esc(g.name) + '</div><div class="score-big">' + esc(opts.label || score) + "</div>" + (opts.noBest ? '<span class="muted">' + esc(opts.noBest) + "</span>" : best ? '<span class="chip ok">Kỷ lục mới!</span>' : '<span class="muted">Kỷ lục: ' + esc(HC.state().best[g.id]) + "</span>") + "<p>" + esc(opts.msg || "") + "</p>" + recHTML(opts.rec) + '<p class="muted">+' + bonus + ' XP thưởng</p><div class="row" style="justify-content:center"><button class="btn primary" id="again">Chơi lại</button><a class="btn" href="' + (g.back || "#choi") + '">' + (g.backTxt || (g.back ? "Bài ôn khác" : "Trò khác")) + '</a><a class="btn" href="#home">Trang chính</a></div></div>';
     v.querySelector("#again").onclick = function () { HC.route(); };
   }
   function reg(g) { HC.games.push(g); }
@@ -528,12 +528,12 @@
   // ========== KHO KHÓ: 2 trò luyện mục người học tự đánh dấu khó (kế hoạch kho khó, Bước 3) ==========
   // Nguồn: cả kho khó HOẶC 1–nhiều playlist; loại chữ / từ / câu / bộ thủ; số câu. Kết quả CHỈ ghi vào S.gm (HC.gmRec) — KHÔNG đổi lịch ôn S.it.
   // Lựa chọn nhớ ở localStorage "hanco-kho-luyen" (tiện ích từng máy, không đồng bộ, không thuộc S).
-  var KS_KEY = "hanco-kho-luyen", KS_TYPES = [["c", "Chữ"], ["w", "Từ"], ["s", "Câu"], ["r", "Bộ thủ"]], ksAuto = false, ksOnly = null;
+  var KS_KEY = "hanco-kho-luyen", KS_TYPES = [["c", "Chữ"], ["w", "Từ"], ["s", "Câu"], ["r", "Bộ thủ"]], ksAuto = false, ksOnly = null, ksAll = false; // ksAll: lượt đang chơi là "Tất cả" → không tính kỷ lục
   var KG = { khoam: "Hán → âm Hán Việt", khohan: "Âm + nghĩa → chữ Hán" };
   function ksGet() {
     var o = {}; try { o = JSON.parse(localStorage.getItem(KS_KEY) || "{}") || {}; } catch (e) { o = {}; }
     var types = Array.isArray(o.types) ? o.types.filter(function (t) { return /^[cwsr]$/.test(t); }) : [];
-    return { src: o.src === "pl" || o.src === "da" ? o.src : "all", pls: Array.isArray(o.pls) ? o.pls.filter(function (k) { return typeof k === "string"; }) : [], types: types.length ? types : ["c", "w", "s", "r"], n: [10, 20, 30].indexOf(o.n) >= 0 ? o.n : 10, mode: o.mode === "write" ? "write" : "mc" };
+    return { src: o.src === "pl" || o.src === "da" ? o.src : "all", pls: Array.isArray(o.pls) ? o.pls.filter(function (k) { return typeof k === "string"; }) : [], types: types.length ? types : ["c", "w", "s", "r"], n: [0, 10, 20, 30].indexOf(o.n) >= 0 ? o.n : 10, mode: o.mode === "write" ? "write" : "mc" };
   }
   function ksPut(o) { try { localStorage.setItem(KS_KEY, JSON.stringify(o)); } catch (e) { } }
   // mục theo lựa chọn: cả kho, hoặc hợp các playlist đã chọn (playlist đã xóa tự bỏ qua); lọc theo loại
@@ -566,13 +566,13 @@
       var L = HC.plList(), live = {}; L.forEach(function (p) { live[p.id] = 1; });
       o.pls = o.pls.filter(function (k) { return live[k]; });
       if (o.src === "pl" && !L.length) o.src = "all";
-      var items = ksItems(o), nq = Math.min(o.n, items.length), nh = ksHard().length, nd = ksLearned().length, kT = HC.gscope(), da = o.src === "da";
+      var items = ksItems(o), nq = o.n ? Math.min(o.n, items.length) : items.length, nh = ksHard().length, nd = ksLearned().length, kT = HC.gscope(), da = o.src === "da";
       var h = '<div class="card ksu"><h2>' + (da ? "Luyện mọi mục đã học" : "Luyện kho khó") + (kT ? " · " + esc(kT.short) : "") + '</h2><p class="sub">Kết quả chỉ ghi đúng / sai để lần sau hỏi trước mục sai nhiều — <b>không đổi lịch ôn</b> của thẻ.</p>';
       h += '<div class="ksg"><b>Nguồn</b><div class="ksopts"><label class="plck"><input type="radio" name="kss" value="all"' + (o.src === "all" ? " checked" : "") + '><span>Cả kho khó <span class="num muted">(' + nh + ' mục)</span></span></label><label class="plck"><input type="radio" name="kss" value="pl"' + (o.src === "pl" ? " checked" : "") + (L.length ? "" : " disabled") + "><span>Chọn playlist" + (L.length ? "" : ' <small class="muted">(chưa có playlist)</small>') + '</span></label><label class="plck"><input type="radio" name="kss" value="da"' + (da ? " checked" : "") + '><span>Mọi mục đã học <span class="num muted">(' + nd + " mục)</span></span></label></div>";
       if (o.src === "pl") h += '<div class="ksopts kspl">' + L.map(function (p) { return '<label class="plck"><input type="checkbox" data-kp="' + esc(p.id) + '"' + (o.pls.indexOf(p.id) >= 0 ? " checked" : "") + "><span>" + esc(p.n) + ' <span class="num muted">(' + p.ids.length + ")</span></span></label>"; }).join("") + "</div>";
       h += "</div>";
       h += '<div class="ksg"><b>Loại mục</b><div class="ksopts">' + KS_TYPES.map(function (t) { return '<label class="plck"><input type="checkbox" data-kt="' + t[0] + '"' + (o.types.indexOf(t[0]) >= 0 ? " checked" : "") + "><span>" + t[1] + "</span></label>"; }).join("") + "</div></div>";
-      h += '<div class="ksg"><b>Số câu hỏi</b><div class="ksopts">' + [10, 20, 30].map(function (n) { return '<label class="plck"><input type="radio" name="ksn" value="' + n + '"' + (o.n === n ? " checked" : "") + '><span class="num">' + n + "</span></label>"; }).join("") + "</div></div>";
+      h += '<div class="ksg"><b>Số câu hỏi</b><div class="ksopts">' + [10, 20, 30, 0].map(function (n) { return '<label class="plck"><input type="radio" name="ksn" value="' + n + '"' + (o.n === n ? " checked" : "") + '><span' + (n ? ' class="num">' + n : ">Tất cả") + "</span></label>"; }).join("") + '</div>' + (o.n ? "" : '<small class="muted">Hỏi mọi mục của nguồn đã chọn, mỗi mục 1 lần. Lượt “Tất cả” không tính kỷ lục.</small>') + "</div>";
       if (gid !== "khoam") h += '<div class="ksg"><b>Chữ / từ / bộ thủ trả lời bằng</b>' + (gid ? "" : ' <small class="muted">(trò ' + esc(KG.khohan) + ")</small>") + '<div class="ksopts"><label class="plck"><input type="radio" name="ksm" value="mc"' + (o.mode === "mc" ? " checked" : "") + '><span>Trắc nghiệm 4 lựa chọn</span></label><label class="plck"><input type="radio" name="ksm" value="write"' + (o.mode === "write" ? " checked" : "") + '><span>' + (HC.vietMode() === "tt" ? "Viết tay trên màn hình (app tự chấm)" : "Viết chữ (ra giấy rồi tự chấm)") + '</span></label></div><small class="muted">Câu: luôn là xếp các chữ theo đúng thứ tự.</small></div>';
       var msg = kT && da && !nd ? "Bạn chưa học mục nào của " + kT.short + "."
         : kT && !da && !nh ? "Kho khó chưa có mục nào thuộc " + kT.short + ". Bấm nút ⋯ cạnh một chữ, từ, câu của kỳ này rồi chọn “☆ Thêm vào kho khó”."
@@ -581,7 +581,7 @@
         : o.src === "pl" && !o.pls.length ? "Hãy đánh dấu ít nhất 1 playlist."
         : !o.types.length ? "Hãy chọn ít nhất 1 loại mục."
         : !items.length ? "Nguồn đã chọn không có mục thuộc loại này."
-        : "Đang chọn " + items.length + " mục → " + nq + " câu hỏi" + (items.length < o.n ? " (mỗi mục hỏi 1 lần)" : "") + ".";
+        : "Đang chọn " + items.length + " mục → " + nq + " câu hỏi" + (!o.n ? " (tất cả)" : items.length < o.n ? " (mỗi mục hỏi 1 lần)" : "") + ".";
       h += '<p><span class="chip' + (items.length ? "" : " warn") + '" id="ksmsg">' + esc(msg) + "</span></p>" + (nh || da ? "" : '<p><a class="btn" href="#tra">Mở Tra cứu</a> <a class="btn" href="#cau">Mở danh sách Câu</a></p>') + "</div>";
       h += '<div class="row acts">' + (gid ? [gid] : ["khoam", "khohan"]).map(function (k) { return '<button type="button" class="btn primary" data-ks="' + k + '"' + (items.length ? "" : " disabled") + ">" + (gid ? "Bắt đầu" : "▶ " + esc(KG[k])) + "</button>"; }).join("") + "</div>";
       box.innerHTML = h;
@@ -608,13 +608,14 @@
     if (ksAuto) {
       ksAuto = false;
       var o = ksGet(), items = ksOnly || ksItems(o); ksOnly = null;
-      if (items.length) return play(o, ksPick(items, Math.min(o.n, items.length)));
+      ksAll = !o.n;
+      if (items.length) return play(o, ksPick(items, o.n ? Math.min(o.n, items.length) : items.length));
     }
     v.innerHTML = head(g) + '<div id="ksu"></div>';
     HC.khoSetup(v.querySelector("#ksu"), g.id);
   }
   function ksFinish(v, g, score, N, rec, msg) {
-    finish(v, g, score, { label: score + " / " + N, msg: msg, rec: rec });
+    finish(v, g, score, { label: score + " / " + N, msg: msg, rec: rec, noBest: ksAll ? "Lượt “Tất cả” không tính kỷ lục" : "" });
     var ag = v.querySelector("#again"); if (!ag) return;
     ag.onclick = function () { ksAuto = true; HC.route(); };
     var bad = rec.bad_.slice(), box = ag.parentNode;
