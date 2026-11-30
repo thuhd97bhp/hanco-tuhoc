@@ -1060,9 +1060,37 @@
         '<div class="field"><label for="pw1">Mật khẩu mới (ít nhất 6 ký tự)</label><div class="tkpw"><input id="pw1" type="password" autocomplete="new-password" minlength="6" required>' + eye + "</div></div>" +
         '<div class="field"><label for="pw2">Gõ lại mật khẩu mới</label><div class="tkpw"><input id="pw2" type="password" autocomplete="new-password" minlength="6" required>' + eye + "</div></div>" +
         '<div class="row"><button class="btn" type="submit">Đổi mật khẩu</button><span class="sub vaipwm" role="status" aria-live="polite"></span></div></form>' : "") +
-      (g ? '<p class="sub">' + (pw ? "Bạn cũng đăng nhập được bằng Google: mật khẩu Google" : "Bạn đăng nhập bằng Google: mật khẩu") + ' do Google quản lý, đổi ở <a href="https://myaccount.google.com/security" target="_blank" rel="noopener">trang bảo mật tài khoản Google</a>.</p>' : "") +
+      (!pw && g && fb.user.email ? '<p class="sub">Tài khoản này đang chỉ đăng nhập bằng Google. Đặt thêm mật khẩu cho app để đăng nhập được bằng <b>' + esc(fb.user.email) + '</b> + mật khẩu (vẫn là tài khoản này, nút Google vẫn dùng được; mật khẩu Google không đổi).</p>' +
+        '<form class="tkf vaipwn" novalidate><div class="field"><label for="pwn1">Mật khẩu mới (ít nhất 6 ký tự)</label><div class="tkpw"><input id="pwn1" type="password" autocomplete="new-password" minlength="6" required>' + eye + "</div></div>" +
+        '<div class="field"><label for="pwn2">Gõ lại mật khẩu mới</label><div class="tkpw"><input id="pwn2" type="password" autocomplete="new-password" minlength="6" required>' + eye + "</div></div>" +
+        '<div class="row"><button class="btn" type="submit">Đặt mật khẩu</button><span class="sub vaipwm" role="status" aria-live="polite"></span></div></form>' : "") +
+      (g ? '<p class="sub">' + (pw ? "Bạn cũng đăng nhập được bằng Google: mật khẩu Google" : "Mật khẩu Google") + ' do Google quản lý, đổi ở <a href="https://myaccount.google.com/security" target="_blank" rel="noopener">trang bảo mật tài khoản Google</a>.</p>' : "") +
       (!pw && !g ? '<p class="sub">Tài khoản này không đăng nhập bằng mật khẩu.</p>' : "");
     $$(".tkeye", b).forEach(function (x) { x.onclick = function () { var i = x.parentNode.querySelector("input"); i.type = i.type === "password" ? "text" : "password"; x.textContent = i.type === "password" ? "Hiện" : "Ẩn"; }; });
+    // tài khoản chỉ có Google → gắn thêm mật khẩu (cùng tài khoản, cùng mã); Firebase đòi đăng nhập lại → mở cửa sổ Google rồi gắn tiếp
+    var fn = $(".vaipwn", b); if (fn) fn.onsubmit = function (e) {
+      e.preventDefault();
+      var m = $(".vaipwm", fn), p1 = $("#pwn1", fn).value, p2 = $("#pwn2", fn).value, sb = fn.querySelector("[type=submit]"), u = fb.user;
+      if (p1.length < 6) return (m.textContent = "Mật khẩu mới ít nhất 6 ký tự.");
+      if (p1 !== p2) return (m.textContent = "Hai lần gõ mật khẩu không khớp.");
+      var cr = function () { return firebase.auth.EmailAuthProvider.credential(u.email, p1); };
+      sb.disabled = true; m.textContent = "Đang đặt mật khẩu…";
+      u.linkWithCredential(cr()).catch(function (x) {
+        if (!x || x.code !== "auth/requires-recent-login") throw x;
+        m.textContent = "Xác nhận lại bằng Google trong cửa sổ vừa mở…";
+        var pv = new firebase.auth.GoogleAuthProvider(); pv.setCustomParameters({ login_hint: u.email });
+        return u.reauthenticateWithPopup(pv).then(function () { return u.linkWithCredential(cr()); });
+      }).then(function () {
+        toast("Đã đặt mật khẩu. Từ nay đăng nhập được bằng email + mật khẩu.");
+        if (b.parentNode) { b.parentNode.removeChild(b); qtPwCard(el, true); }
+      }, function (x) {
+        sb.disabled = false;
+        var c = (x && x.code) || "";
+        m.textContent = c === "auth/weak-password" ? "Mật khẩu mới yếu quá." : c === "auth/provider-already-linked" ? "Tài khoản đã có mật khẩu. Mở lại Cài đặt để đổi mật khẩu." :
+          c === "auth/popup-blocked" ? "Trình duyệt chặn cửa sổ Google. Cho phép cửa sổ bật lên rồi bấm lại." : c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request" ? "Chưa xác nhận bằng Google nên chưa đặt mật khẩu. Bấm lại để thử." :
+          c === "auth/user-mismatch" ? "Bạn đã chọn tài khoản Google khác. Hãy chọn đúng " + u.email + "." : tkErr(x);
+      });
+    };
     var f = $(".vaipwf", b); if (!f) return;
     f.onsubmit = function (e) {
       e.preventDefault();
