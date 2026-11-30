@@ -3238,7 +3238,7 @@
       '<p class="sub">' + (t < GD_N ? (n > up ? "Lọt top " + up + " để thăng lên giải " + esc(GD[t + 1].t) : "Đứng đầu nhóm để thăng lên giải " + esc(GD[t + 1].t)) + " (cần ít nhất " + gdNeed(t) + " XP trong tuần)." : "Giải cao nhất — giữ vững phong độ nhé!") + "</p>" +
       '<p class="gdleft">' + (left <= 1 ? "Ngày cuối tuần" : "Còn " + left + " ngày") + "</p>" +
       (st && st.first ? '<p class="sub">Tuần đầu tiên của giải đấu: mọi người bắt đầu ở giải Đồng.</p>' : "") +
-      (st && st.old ? '<p class="sub">Đang chờ chốt tuần trước (12 giờ trưa thứ Hai) — giải và nhóm có thể đổi sau khi chốt.</p>' : "") +
+      (st && st.old ? '<p class="sub">Tuần mới đã bắt đầu từ 0 giờ thứ Hai (XP tuần tính lại từ 0). Kết quả tuần trước (cúp, thăng / xuống giải) sẽ chốt lúc 12 giờ trưa nay.</p>' : "") +
       (meX && meX.hid ? '<p class="sub">Bạn đang tạm ẩn khỏi bảng xếp hạng: người khác không thấy bạn.</p>' : "") + "</div>";
     var rows = "";
     L.forEach(function (x, i) {
