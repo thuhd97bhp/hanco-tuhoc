@@ -86,6 +86,7 @@
   function loadLocal() { try { var t = localStorage.getItem(LS); if (t) return JSON.parse(t); } catch (e) { } return null; }
   var bigWarned = false;
   function saveLocal() {
+    if (ownMoved()) { tabStale(); return; } // thẻ khác đã đổi chủ tiến độ trên máy: không ghi đè tiến độ của người kia
     try {
       var t = JSON.stringify(S);
       // Firestore giới hạn 1 MiB/tài liệu: báo sớm khi tiến độ quá lớn (thường do ghi chú dài)
@@ -168,6 +169,14 @@
       var x = m.it[id], y = b.it[id];
       if (!x) { m.it[id] = y.slice(); return; }
       var sx = x[1] + Math.max(x[3], 0), sy = y[1] + Math.max(y[3], 0), lap = Math.max(x[4], y[4]);
+      // 30/11/2026: hai bản có NGÀY HỌC ĐẦU khác nhau = một máy không biết mục đã học nên học lại từ đầu (vd tiến độ máy khác / tài khoản
+      // khác bị gộp vào) → không để bản "học lại" làm lùi lịch ôn: mỗi thẻ (nhớ, viết) lấy hộp cao hơn (bằng nhau lấy hạn ôn xa hơn),
+      // ngày học đầu lấy sớm hơn, số lần quên lấy lớn hơn. Hai bản cùng ngày học đầu → như cũ (bản chấm gần nhất).
+      if (x[5] !== y[5]) {
+        var c = x.slice();
+        [0, 2].forEach(function (bi) { if (y[bi] > x[bi] || (y[bi] === x[bi] && y[bi + 1] > x[bi + 1])) { c[bi] = y[bi]; c[bi + 1] = y[bi + 1]; } });
+        c[5] = Math.min(x[5], y[5]); c[4] = lap; m.it[id] = c; return;
+      }
       // ưu tiên bản được chấm gần nhất (itT = giờ chấm từng mục); không phân định được thì giữ bản có hạn ôn xa hơn như cũ
       var tx = (a.itT || {})[id] || 0, ty = (b.itT || {})[id] || 0, pick = 0;
       if (tx && ty) pick = ty > tx ? 1 : tx > ty ? -1 : 0;
@@ -303,6 +312,19 @@
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { } }
+  // NHIỀU THẺ cùng mở app trên 1 máy (30/11/2026 — lỗi thật: tiến độ tài khoản này bị gộp vào tài khoản khác): các thẻ dùng chung
+  // localStorage + phiên đăng nhập. Thẻ khác đổi tài khoản / đăng xuất → OWN đổi, còn S trong thẻ này vẫn là tiến độ của chủ cũ → nếu cứ
+  // gắn tài khoản mới thì S của người cũ bị gộp + ghi lên tài khoản mới. TAB_OWN = chủ của S trong thẻ này; OWN đổi mà không phải do thẻ
+  // này → KHÔNG ghi localStorage / tài khoản nữa, đồng bộ nốt phần còn dở lên tài khoản cũ (nếu còn được) rồi tải lại trang.
+  var TAB_OWN = lsGet(OWN), tabGone = false;
+  function ownSet(v) { lsSet(OWN, v); TAB_OWN = v; }
+  function ownMoved() { return tabGone || lsGet(OWN) !== TAB_OWN; }
+  function tabStale() {
+    if (tabGone) return; tabGone = true;
+    var go = function () { try { location.reload(); } catch (e) { } };
+    if (fb.ref && fb.dirty) { var t = setTimeout(go, 4000); fbSync().then(function () { clearTimeout(t); go(); }, function () { clearTimeout(t); go(); }); }
+    else go();
+  }
   function sEmpty(s) { return !["it", "note", "hard", "pl", "lt", "log", "plans"].some(function (k) { return s[k] && Object.keys(s[k]).length; }) && !(s.xp > 0); }
   function catList() { // các bản đã cất trên máy: [{uid, ok, t}]
     var out = [], i, k, o;
@@ -322,17 +344,18 @@
   function catLoad(uid) { var o = catTake(uid); S = normalize(o ? o.s : blank()); saveLocal(); lsDel(CAT + uid); return !!(o && !o.ok); }
   // vừa đăng nhập u: xác định chủ tiến độ trên máy rồi go(dirty) — dirty undefined = tính như cũ (!fbClean)
   function fbOwn(u, dn, go) {
+    if (ownMoved()) return tabStale(); // thẻ khác đã đổi chủ tiến độ: S trong thẻ này không phải của chủ hiện tại
     var own = lsGet(OWN), email = u.email || "tài khoản này";
     if (own === u.uid) return go();
     if (own === null) { // máy chạy bản cũ: chưa ghi chủ
       var okv = lsGet(FB_OK) || "", bk = lsGet("hanco-fb-backup") || "";
       var prev = okv ? okv.split("|")[0] : bk.length > 10 ? bk.slice(0, -10) : ""; // tài khoản đã đồng bộ trên máy này trước đây
-      if (!dn || prev === u.uid || sEmpty(S)) { lsSet(OWN, u.uid); return go(); } // đăng nhập sẵn khi mở app → tự nhận
+      if (!dn || prev === u.uid || sEmpty(S)) { ownSet(u.uid); return go(); } // đăng nhập sẵn khi mở app → tự nhận
       own = prev; // "" = học khi chưa đăng nhập; uid khác = tiến độ của tài khoản trước
     }
     if (own === "" && sEmpty(S)) { // máy trống (vd người trước đã đăng xuất): nạp bản đã cất của người này nếu có
       var had = !!catTake(u.uid), d0 = had ? catLoad(u.uid) : false;
-      lsSet(OWN, u.uid); if (had) route();
+      ownSet(u.uid); if (had) route();
       return go(d0);
     }
     if (own === "") {
@@ -341,12 +364,16 @@
       var pick = function (gop) {
         if (done) return; done = true; var a = fb.ask; fb.ask = null; if (a) a.close();
         if (fb.user !== u) return; // đã đăng xuất / đổi tài khoản trong lúc hỏi
+        if (ownMoved()) return tabStale();
         if (gop) { // gộp cả bản đã cất của chính tài khoản này (nếu có) — không để sót phần chưa lên tài khoản
+          // 30/11/2026: lộ trình của bản khách KHÔNG đè lộ trình tài khoản đã chọn (giờ sửa = 0 → kỳ tài khoản đã có thì giữ của tài khoản;
+          // kỳ tài khoản chưa có thì vẫn thêm từ bản khách)
+          Object.keys(S.plans || {}).forEach(function (k) { if (S.plans[k] && typeof S.plans[k] === "object") S.plans[k].t = 0; });
           var o = catTake(u.uid); if (o) { S = normalize(merge(S, normalize(o.s))); saveLocal(); lsDel(CAT + u.uid); }
-          lsSet(OWN, u.uid); toast("Đã gộp tiến độ trên máy vào tài khoản"); return go(true);
+          ownSet(u.uid); toast("Đã gộp tiến độ trên máy vào tài khoản"); return go(true);
         }
         if (!catPut("", S, false)) { toast("Bộ nhớ trình duyệt đầy, chưa cất được tiến độ trên máy. Đã đăng xuất để không gộp nhầm."); fb.auth.signOut(); return; }
-        var d = catLoad(u.uid); lsSet(OWN, u.uid); route(); go(d);
+        var d = catLoad(u.uid); ownSet(u.uid); route(); go(d);
       };
       $("[data-gop]", fb.ask.el).onclick = function () { pick(true); };
       $("[data-khong]", fb.ask.el).onclick = function () { pick(false); };
@@ -355,7 +382,7 @@
     // tiến độ trên máy là của tài khoản khác: cất riêng (không gộp), nạp bản của người mới
     var ok = lsGet(FB_OK) === own + "|" + (S.upd || 0);
     if (!catPut(own, S, ok) && !ok) { toast("Máy còn tiến độ chưa đồng bộ của tài khoản khác mà bộ nhớ trình duyệt đầy. Đã đăng xuất để không làm mất tiến độ đó."); fb.auth.signOut(); return; }
-    var d2 = catLoad(u.uid); lsSet(OWN, u.uid); route();
+    var d2 = catLoad(u.uid); ownSet(u.uid); route();
     toast("Đang dùng tiến độ của " + email);
     go(d2);
   }
@@ -366,7 +393,7 @@
   function fbAhead(s, r) {
     var k, j, a, b;
     function gt(x, y) { return (+x || 0) > (+y || 0); }
-    a = s.it || {}; b = r.it || {}; for (k in a) if (!b[k]) return true;
+    a = s.it || {}; b = r.it || {}; for (k in a) if (!b[k] || a[k][5] < b[k][5]) return true; // máy có bản học sớm hơn (gộp bản "học lại") → ghi
     a = s.itT || {}; b = r.itT || {}; for (k in a) if (gt(a[k], b[k])) return true;
     a = s.note || {}; b = r.note || {}; for (k in a) if (!b[k] || gt(a[k][1], b[k][1])) return true;
     a = s.meo || {}; b = r.meo || {}; for (k in a) if (!b[k] || gt(a[k][1], b[k][1]) || (a[k][1] === b[k][1] && gt(a[k][2], b[k][2]))) return true;
@@ -495,7 +522,7 @@
       // ngắt khỏi tài khoản TRƯỚC khi đổi tiến độ trên máy (không để bản khách/bản trống bị ghi lên tài khoản này)
       if (fb.unsub) { fb.unsub(); fb.unsub = null; }
       clearTimeout(fb.timer); fb.timer = null; fb.ref = null; fb.user = null; fb.dirty = false;
-      catLoad(""); lsSet(OWN, "");
+      catLoad(""); ownSet("");
       fb.auth.signOut(); route();
       return true;
     });
@@ -647,6 +674,7 @@
     fb.status = "signedout";
     fb.auth.getRedirectResult().catch(function (e) { if (e && e.code && e.code !== "auth/popup-closed-by-user") toast(tkErr(e)); });
     fb.auth.onAuthStateChanged(function (u) {
+      if (ownMoved()) return tabStale(); // thẻ khác vừa đổi tài khoản / đăng xuất: tải lại thẻ này, không gắn S cũ vào tài khoản mới
       if (fb.unsub) { fb.unsub(); fb.unsub = null; }
       clearTimeout(fb.timer); fb.timer = null;
       if (fb.ask) { var a = fb.ask; fb.ask = null; a.close(); } // khung hỏi gộp của lần đăng nhập trước
@@ -681,6 +709,7 @@
       if (document.visibilityState === "hidden") fbNow();
     });
     window.addEventListener("pagehide", function () { if (fb.ref) fbNow(); });
+    window.addEventListener("storage", function (e) { if ((e.key === OWN || e.key == null) && ownMoved()) tabStale(); }); // thẻ khác đổi chủ tiến độ
     window.addEventListener("online", function () { if (fb.ref) { var had = fb.dirty; fbNow().then(function () { if (had && fb.status === "ok") toast("Có mạng trở lại: đã đồng bộ phần học lúc ngoại tuyến"); }); } else renderStats(); });
     window.addEventListener("offline", function () { if (fb.ref) { fb.status = "offline"; } renderStats(); });
   }
