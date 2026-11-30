@@ -77,7 +77,7 @@
   // ---------- state + storage ----------
   var LS = "hanco-tuhoc-v1";
   var S, remote = { db: null, ref: null, status: "local", writing: false, pending: false };
-  function blank() { return { v: 1, start: today(), set: { newC: 20, newW: 17, sound: true }, it: {}, xp: 0, streak: { d: 0, c: 0 }, best: {}, log: {}, badges: {}, upd: 0, itT: {}, gm: {}, hard: {}, pl: {}, note: {}, plans: {}, lt: {}, cup: {}, rec: {}, meo: {}, dan: { m: {}, u: {} } }; }
+  function blank() { return { v: 1, start: today(), set: { newC: 20, newW: 17, sound: true }, it: {}, xp: 0, streak: { d: 0, c: 0 }, best: {}, log: {}, badges: {}, upd: 0, itT: {}, gm: {}, hard: {}, pl: {}, note: {}, plans: {}, lt: {}, cup: {}, rec: {}, meo: {}, dan: { m: {}, u: {} }, bd: {} }; }
   // plans[kỳ] = {s ngày bắt đầu, e ngày thi, t ms sửa, x ms bỏ (0 = đang học)} · lt[từ ngữ pháp] = [hộp, hạn ôn, số lần sai, ngày học, ms chấm]
   // hard[id] = t (ms thêm vào kho khó; âm = −ms lúc bỏ) · pl[plId] = {n tên, nt ms đặt tên, x ms xóa (0 = còn), ids {id: t như hard}}
   // note[id] = ["văn bản", ms] (văn bản rỗng = đã xóa). Gộp đồng bộ theo từng mục (mergeT) để máy nào thêm/xóa cũng không mất.
@@ -240,6 +240,25 @@
     // Băng Phách Đan (28/11/2026): gộp HỢP — mỗi lần mua có mã riêng (không mất lần mua nào), lần dùng theo ngày (1 ngày chỉ trừ 1 viên)
     var da = danNorm(a.dan), db = danNorm(b.dan);
     m.dan = { m: Object.assign({}, da.m, db.m), u: Object.assign({}, da.u, db.u) };
+    m.bd = bdMergeS(a.bd, b.bd); // bài đang dở (30/11/2026)
+    return m;
+  }
+  // bài đang dở S.bd (xem "BÀI ĐANG DỞ"): làm sạch 1 mục / cả bảng, gộp 2 bản (mỗi mục lấy t lớn hơn; bằng nhau → so chuỗi để gộp thứ tự nào cũng như nhau)
+  function bdOne(x) {
+    if (!x || typeof x !== "object" || Array.isArray(x)) return null;
+    function ids(a) { return Array.isArray(a) ? a.filter(function (v) { return typeof v === "string" && v.length > 0 && v.length < 40; }).slice(0, 300) : []; }
+    var r = { cw: ids(x.cw), s: ids(x.s), lt: ids(x.lt), t: Math.max(0, +x.t || 0) };
+    if (r.cw.length || r.s.length || r.lt.length) { r.p = x.p === "quiz" ? "quiz" : "see"; r.i = Math.max(0, Math.floor(+x.i || 0)); r.li = Math.max(0, Math.floor(+x.li || 0)); }
+    return r;
+  }
+  function bdNorm(o) {
+    var r = {}; if (!o || typeof o !== "object" || Array.isArray(o)) return r;
+    Object.keys(o).forEach(function (k) { var y = /^[A-Za-z0-9_]{1,20}$/.test(k) ? bdOne(o[k]) : null; if (y) r[k] = y; });
+    return r;
+  }
+  function bdMergeS(a, b) {
+    var m = bdNorm(a), nb = bdNorm(b);
+    Object.keys(nb).forEach(function (k) { var x = m[k], y = nb[k]; if (!x || y.t > x.t || (y.t === x.t && JSON.stringify(y) > JSON.stringify(x))) m[k] = y; });
     return m;
   }
   // gộp {id: t}: t > 0 = thêm lúc t, t < 0 = bỏ lúc −t. Lấy |t| lớn hơn; bằng nhau thì "bỏ" thắng (gộp theo thứ tự nào cũng ra một kết quả)
@@ -365,6 +384,7 @@
     a = s.rec || {}; b = r.rec || {}; if (a.hb > 0 && (!(b.hb > 0) || a.hb < b.hb)) return true; if (gt(a.lg, b.lg)) return true;
     a = a.pf || {}; b = b.pf || {}; for (k in a) if (gt(a[k], b[k])) return true;
     a = s.dan || {}; b = r.dan || {}; for (k in a.m || {}) if (!(b.m || {})[k]) return true; for (k in a.u || {}) if (!(b.u || {})[k]) return true;
+    a = s.bd || {}; b = r.bd || {}; for (k in a) if (!b[k] || gt(a[k].t, b[k].t)) return true;
     return gt(s.xp, r.xp) || (gt(s.upd, r.upd) && (s.start !== r.start || JSON.stringify(s.set) !== JSON.stringify(r.set)));
   }
   // nhận bản của tài khoản từ máy chủ (get hoặc onSnapshot): gộp vào S; máy còn phần tài khoản chưa có → dirty (sẽ ghi)
@@ -1963,7 +1983,7 @@
     Object.keys(s.lt).forEach(function (k) { if (!Array.isArray(s.lt[k]) || s.lt[k].length < 5) delete s.lt[k]; });
     return normalize0(s);
   }
-  function normalize0(s) { var b = blank(); Object.keys(b).forEach(function (k) { if (s[k] == null) s[k] = b[k]; }); Object.keys(b.set).forEach(function (k) { if (s.set[k] == null) s.set[k] = b.set[k]; }); ["hard", "pl", "note", "cup", "rec", "meo"].forEach(function (k) { if (typeof s[k] !== "object" || Array.isArray(s[k])) s[k] = {}; }); recNorm(s.rec); s.dan = danNorm(s.dan); return s; }
+  function normalize0(s) { var b = blank(); Object.keys(b).forEach(function (k) { if (s[k] == null) s[k] = b[k]; }); Object.keys(b.set).forEach(function (k) { if (s.set[k] == null) s.set[k] = b.set[k]; }); ["hard", "pl", "note", "cup", "rec", "meo"].forEach(function (k) { if (typeof s[k] !== "object" || Array.isArray(s[k])) s[k] = {}; }); recNorm(s.rec); s.dan = danNorm(s.dan); s.bd = bdNorm(s.bd); return s; }
   // Băng Phách Đan: dan = {m {mã lần mua: giá XP}, u {ngày đã dùng: 1}} — số viên đang giữ = số lần mua − số ngày đã dùng
   function danNorm(o) {
     var r = { m: {}, u: {} }; if (!o || typeof o !== "object" || Array.isArray(o)) return r;
@@ -3669,13 +3689,31 @@
     var ls = Q.lt.filter(function (x) { return !ltGot(x.x); }).slice(0, q.lt || 0);
     return { cw: rs.concat(cs, ws), s: ss, lt: ls };
   }
-  // ---------- BÀI ĐANG DỞ (người dùng yêu cầu 27/11/2026) ----------
-  // Học dở rồi dừng (vd chưa xong nhóm 5 mục) → lần sau (hôm sau, bao lâu sau cũng vậy) mở lại mục đó phải học tiếp ĐÚNG những mục
-  // còn dở, đúng chỗ dừng, rồi mới tới bài mới hôm nay. Mục = mã kỳ hoặc "chung". localStorage "hanco-bai-do-<chủ tiến độ trên máy | khach>"
-  // = {<mục>: {cw: [id chữ/từ/bộ thủ], s: [id câu], lt: [chữ loại từ], p: "see"|"quiz" (bước của nhóm 5 mục đang dở), i: mục đang xem
-  // trong nhóm, li: loại từ đang xem, t: ms}}. Riêng từng máy, KHÔNG thuộc S. Mục đã học (ở đâu cũng vậy) tự bỏ khỏi bài dở.
+  // ---------- BÀI ĐANG DỞ (người dùng yêu cầu 27/11/2026; ĐỒNG BỘ THEO TÀI KHOẢN từ 30/11/2026) ----------
+  // Học dở rồi dừng (vd chưa xong nhóm 5 mục) → lần sau (hôm sau, bao lâu sau cũng vậy, MÁY NÀO cũng vậy) mở lại mục đó phải học tiếp ĐÚNG
+  // những mục còn dở, đúng chỗ dừng, rồi mới tới bài mới hôm nay. Mục = mã kỳ hoặc "chung". S.bd = {<mục>: {cw: [id chữ/từ/bộ thủ], s: [id câu],
+  // lt: [chữ loại từ], p: "see"|"quiz" (bước của nhóm 5 mục đang dở), i: mục đang xem trong nhóm, li: loại từ đang xem, t: ms}} — học xong thì
+  // giữ {cw: [], s: [], lt: [], t} để máy khác không đưa bài cũ trở lại; gộp 2 máy: mỗi mục lấy bản t lớn hơn (bdMergeS). Mục đã học (ở đâu cũng
+  // vậy) tự bỏ khỏi bài dở. Bản trước 30/11/2026 lưu riêng từng máy ở localStorage "hanco-bai-do-<chủ tiến độ | khach>": lần đầu chạy bản mới
+  // chép vào S.bd nếu mới hơn (bdMig; khóa cũ để nguyên, đánh dấu đã chép ở "hanco-bai-do-chuyen" {chủ: 1}).
   function bdKey() { return "hanco-bai-do-" + (lsGet(OWN) || "khach"); }
-  function bdAll() { var o = null; try { o = JSON.parse(lsGet(bdKey())); } catch (e) { } return o && typeof o === "object" ? o : {}; }
+  var BDM = "hanco-bai-do-chuyen";
+  function bdMig() {
+    if (!S.bd || typeof S.bd !== "object" || Array.isArray(S.bd)) S.bd = {};
+    var own = lsGet(OWN) || "khach", done = null, o = null, n = 0;
+    try { done = JSON.parse(lsGet(BDM)); } catch (e) { }
+    if (!done || typeof done !== "object") done = {};
+    if (done[own]) return;
+    try { o = JSON.parse(lsGet(bdKey())); } catch (e) { }
+    if (o && typeof o === "object") Object.keys(o).forEach(function (sec) {
+      if (!/^[A-Za-z0-9_]{1,20}$/.test(sec)) return;
+      var y = bdOne(o[sec]), x = S.bd[sec]; if (!y) return;
+      if (!x || y.t > x.t) { S.bd[sec] = y; n++; }
+    });
+    done[own] = 1; lsSet(BDM, JSON.stringify(done));
+    if (n) save();
+  }
+  function bdAll() { bdMig(); return S.bd; }
   function bdLeft(x) { // phần còn chưa học của bài dở
     x = x || {};
     return {
@@ -3686,12 +3724,15 @@
     };
   }
   function bdGet(sec) { var x = bdAll()[sec]; if (!x) return null; var r = bdLeft(x); return r.cw.length || r.s.length || r.lt.length ? r : null; }
-  function bdPut(sec, f) { // f = các trường cần đổi; hết mục chưa học → xóa bài dở của mục đó
-    var a = bdAll(), x = a[sec] || {}, k;
+  function bdPut(sec, f) { // f = các trường cần đổi; hết mục chưa học → giữ dấu "đã xong" (có giờ) để máy khác biết
+    var a = bdAll(), old = a[sec] || null, x = {}, k;
+    if (old) for (k in old) if (old.hasOwnProperty(k)) x[k] = old[k];
     for (k in f) if (f.hasOwnProperty(k)) x[k] = f[k];
-    var r = bdLeft(x);
-    if (r.cw.length || r.s.length || r.lt.length) { x.t = Date.now(); a[sec] = x; } else delete a[sec];
-    if (Object.keys(a).length) lsSet(bdKey(), JSON.stringify(a)); else lsDel(bdKey());
+    var r = bdLeft(x), live = r.cw.length || r.s.length || r.lt.length;
+    if (!old && !live) return; // chưa từng có bài dở, cũng không có gì để nhớ
+    var y = bdOne(live ? { cw: x.cw, s: x.s, lt: x.lt, p: r.p, i: r.i, li: r.li } : {});
+    if (old) { var o2 = bdOne(old); o2.t = 0; y.t = 0; if (JSON.stringify(o2) === JSON.stringify(y)) return; } // không đổi gì → không lưu
+    y.t = Math.max(Date.now(), (old && old.t || 0) + 1); a[sec] = y; save();
   }
   function bdCount(sec) { var x = bdGet(sec); return x ? x.cw.length + x.s.length : 0; } // chữ/từ/bộ thủ/câu còn dở (không tính loại từ)
   function bdMerge(saved, fresh, key) { // bài dở trước, rồi bài hôm nay (không trùng); tổng = bài hôm nay (hoặc bài dở nếu dài hơn)
@@ -3700,7 +3741,7 @@
     return saved.concat(rest.slice(0, Math.max(0, fresh.length - saved.length)));
   }
   function idOf(x) { return x.id; }
-  HC._bd = { all: bdAll, get: bdGet, put: bdPut, key: bdKey }; // để kiểm tra trong console
+  HC._bd = { all: bdAll, get: bdGet, put: bdPut, key: bdKey, mig: bdMig }; // để kiểm tra trong console
 
   // ---------- UI basics ----------
   var layer;

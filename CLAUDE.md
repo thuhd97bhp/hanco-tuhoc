@@ -114,7 +114,7 @@
 
 ## Luật dữ liệu người học — BẮT BUỘC
 - Trên hết: "LUẬT TỐI THƯỢNG" ở đầu file — cập nhật app không được đổi hay làm mất số liệu người học / bảng xếp hạng.
-- Tiến độ = `S` (`{v,start,set,it,xp,streak,best,log,badges,upd}` + về sau `itT,gm,hard,pl,note,plans,lt,cup,rec,meo`), `it[id] = [rBox,rDue,wBox,wDue,lapses,introDay]`
+- Tiến độ = `S` (`{v,start,set,it,xp,streak,best,log,badges,upd}` + về sau `itT,gm,hard,pl,note,plans,lt,cup,rec,meo,dan,bd`), `it[id] = [rBox,rDue,wBox,wDue,lapses,introDay]`
   (ngày = số ngày kể từ epoch theo giờ máy; wBox = -1 nếu không có thẻ viết). Lưu 3 nơi:
   localStorage `hanco-tuhoc-v1`, Firestore `hanco_progress/{uid}` (`data` = chuỗi JSON của S, `upd`, `ver`),
   sao lưu ngày `hanco_progress/{uid}/backups/{YYYY-MM-DD}` (giữ 14 bản).
@@ -265,8 +265,11 @@ Không có Cloud Functions → mọi kiểm soát nằm ở luật Firestore + t
   Loại từ có lịch ôn riêng `S.lt`. Tên kỳ: tên đầy đủ ở chỗ rộng, tên gọi tắt ở chỗ hẹp.
 - BÀI ĐANG DỞ (người dùng yêu cầu 27/11/2026): học dở (vd chưa xong nhóm 5 mục) → hôm sau / lần sau mở lại mục đó PHẢI học tiếp ĐÚNG những
   mục còn dở, đúng chỗ dừng (đang ở Bước 2 kiểm tra → vào lại đầu Bước 2), rồi mới tới bài mới hôm nay — dù học gì (chữ/từ/bộ thủ/câu,
-  loại từ, "Học thêm", kỳ nào hay Chung). localStorage `hanco-bai-do-<chủ tiến độ hanco-chu | khach>` (`bdGet`/`bdPut`/`bdMerge` trong app.js,
-  dùng ở `vLearn`/`runLearn`/`ltRun`, trang chính hiện "Học tiếp"). Riêng từng máy, không thuộc `S`. Cách học mới thêm sau → cũng phải nhớ bài dở.
+  loại từ, "Học thêm", kỳ nào hay Chung). ĐỒNG BỘ THEO TÀI KHOẢN (người dùng yêu cầu 30/11/2026 — trước đó riêng từng máy nên máy tính và máy
+  tính bảng ra bài khác nhau): `S.bd` = {mục: {cw, s, lt, p, i, li, t}}, học xong giữ {cw: [], s: [], lt: [], t}; gộp mỗi mục lấy t lớn hơn
+  (`bdOne`/`bdNorm`/`bdMergeS`, có trong `fbAhead`); `bdGet`/`bdPut`/`bdMerge` dùng ở `vLearn`/`runLearn`/`ltRun`, trang chính hiện "Học tiếp";
+  `bdPut` không đổi gì thì không lưu. Bản cũ ở localStorage `hanco-bai-do-<chủ tiến độ | khach>` (để nguyên) được chép vào `S.bd` 1 lần nếu mới hơn
+  (`bdMig`, dấu đã chép localStorage `hanco-bai-do-chuyen` {chủ: 1}). Cách học mới thêm sau → cũng phải nhớ bài dở.
 
 ## Hiện điểm cộng — BẮT BUỘC, TỰ LÀM KHÔNG CẦN HỎI (người dùng yêu cầu 26/11/2026)
 - MỌI lần cộng XP (màn / trò chơi / tính năng mới, hay đổi chỗ cộng điểm) đều phải HIỆN cho người học "+N XP" + âm thanh
