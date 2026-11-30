@@ -3040,7 +3040,18 @@
     out._v = 2;
     return out;
   }
-  HC.gdCompute = gdCompute; HC.gdOf = gdOf; HC.gdFrom = gdFrom; HC.gdUp = gdUp; HC.gdDown = gdDown; HC.gdGroups = gdGroups; HC.gdPool = gdPool;
+  // Vùng thăng / xuống hạng để HIỆN trên bảng Giải đấu (30/11/2026): cùng công thức với gdCompute — theo giải RIÊNG từng dòng và theo HẠNG (hòa điểm
+  // thì cùng số phận), không phụ thuộc giải của người đang xem. Không xét XP tối thiểu để thăng (dòng mô tả đã nói). Chỉ để vẽ, không ghi gì.
+  // L = [{v XP tuần, rank hạng, t giải}] đã xếp XP giảm dần → mảng "up" | "dn" | "" cùng độ dài.
+  function gdZones(L) {
+    var n = L.length, up = gdUp(n), dn = gdDown(n);
+    return L.map(function (x) {
+      if (x.t < GD_N && x.v > 0 && x.rank <= up) return "up";
+      if (x.t > 1 && (x.v <= 0 || x.rank > n - dn)) return "dn";
+      return "";
+    });
+  }
+  HC.gdZones = gdZones; HC.gdCompute = gdCompute; HC.gdOf = gdOf; HC.gdFrom = gdFrom; HC.gdUp = gdUp; HC.gdDown = gdDown; HC.gdGroups = gdGroups; HC.gdPool = gdPool;
   // trạng thái giải của tuần k (để chốt tuần k): bản chốt c<k−7> (thiếu g thì bổ sung), không có thì lùi tối đa 3 tuần; không có gì → null
   function gdState(k, depth) {
     var lim = k - 21;
@@ -3232,7 +3243,7 @@
     L.sort(function (a, b) { return b.v - a.v || String(a.r.ten).localeCompare(String(b.r.ten), "vi"); });
     L.forEach(function (x, i) { x.rank = i && L[i - 1].v === x.v ? L[i - 1].rank : i + 1; });
     var mix = Object.keys(ts).length > 1; // nhóm có nhiều giải → cạnh tên ghi giải của từng người
-    var n = L.length, up = t < GD_N ? gdUp(n) : 0, dn = t > 1 ? gdDown(n) : 0, left = W + 7 - t0, meX = L.filter(function (x) { return x.me; })[0];
+    var n = L.length, up = gdUp(n), left = W + 7 - t0, meX = L.filter(function (x) { return x.me; })[0];
     var h = '<div class="card gdhd"><div class="gdrow" role="list" aria-label="Các giải">' + GD.slice(1).map(function (g, i) { var k = i + 1; return '<span role="listitem" class="gdi' + (k === t ? " cur" : k < t ? " qua" : " khoa") + '">' + gdShield(k, k === t ? "gbig" : "") + (k === t ? "" : '<span class="vh">Giải ' + esc(g.t) + "</span>") + "</span>"; }).join("") + "</div>" +
       "<h2>Giải " + esc(GD[t].t) + "</h2>" +
       '<p class="sub">' + (t < GD_N ? (n > up ? "Lọt top " + up + " để thăng lên giải " + esc(GD[t + 1].t) : "Đứng đầu nhóm để thăng lên giải " + esc(GD[t + 1].t)) + " (cần ít nhất " + gdNeed(t) + " XP trong tuần)." : "Giải cao nhất — giữ vững phong độ nhé!") + "</p>" +
@@ -3240,12 +3251,16 @@
       (st && st.first ? '<p class="sub">Tuần đầu tiên của giải đấu: mọi người bắt đầu ở giải Đồng.</p>' : "") +
       (st && st.old ? '<p class="sub">Tuần mới đã bắt đầu từ 0 giờ thứ Hai (XP tuần tính lại từ 0). Kết quả tuần trước (cúp, thăng / xuống giải) sẽ chốt lúc 12 giờ trưa nay.</p>' : "") +
       (meX && meX.hid ? '<p class="sub">Bạn đang tạm ẩn khỏi bảng xếp hạng: người khác không thấy bạn.</p>' : "") + "</div>";
-    var rows = "";
+    // vùng thăng / xuống tính theo giải RIÊNG từng dòng (gdZones) — nhóm lẫn Đồng + Bạc: người giải Đồng không bị tô "xuống hạng"
+    var rows = "", Z = gdZones(L), iU = -1, iD = -1;
+    Z.forEach(function (z, i) { if (z === "up") iU = i; else if (z === "dn" && iD < 0) iD = i; });
     L.forEach(function (x, i) {
-      if (dn && i === n - dn && i > 0) rows += '<li class="gdsep dn" aria-hidden="true"><span>▼ Nhóm xuống hạng ▼</span></li>';
-      var z = i < up ? "up" : (dn && i >= n - dn) || (t > 1 && x.v <= 0) ? "dn" : "";
-      rows += bxhLi(x, "XP", mix ? gdShield(x.t, "xs") + " Giải " + esc(GD[x.t].t) : "", z);
-      if (up && i === up - 1 && i < n - 1) rows += '<li class="gdsep up" aria-hidden="true"><span>▲ Nhóm thăng hạng ▲</span></li>';
+      var z = Z[i], nt = "";
+      // dòng không thể thăng / xuống nhưng nằm sau vạch → ghi rõ để khỏi hiểu nhầm
+      if (!z && mix) { if (x.t === 1 && iD >= 0 && i > iD) nt = " · không xuống (giải thấp nhất)"; else if (x.t === GD_N && iU >= 0 && i < iU) nt = " · không thăng (giải cao nhất)"; }
+      if (i === iD && i > 0) rows += '<li class="gdsep dn" aria-hidden="true"><span>▼ Nhóm xuống hạng ▼</span></li>';
+      rows += bxhLi(x, "XP", mix ? gdShield(x.t, "xs") + " Giải " + esc(GD[x.t].t) + nt : "", z);
+      if (i === iU && i < n - 1) rows += '<li class="gdsep up" aria-hidden="true"><span>▲ Nhóm thăng hạng ▲</span></li>';
     });
     h += '<div class="card"><ol class="xhls gdls">' + rows + "</ol>" +
       '<p class="sub gdft">' + (pool ? "Tính XP" : "Nhóm " + n + " người · tính XP") + " từ 0 giờ thứ Hai · chốt 12 giờ trưa thứ Hai tuần sau.</p></div>" +
