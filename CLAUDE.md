@@ -52,6 +52,9 @@
   hanzii.net) cho HOẠT HÌNH VIẾT CHỮ thay chữ to ở thẻ học / khung chi tiết (`aniHTML`/`aniStart` trong app.js; người dùng
   yêu cầu thay hẳn chữ to MS Song bằng hoạt hình). Chữ không có dữ liệu (28 chữ hiếm) → hiện chữ MS Song như cũ. Sinh bằng
   `cd tools && python build_order.py`. Thêm chữ mới vào dữ liệu → chạy lại lệnh này.
+  HÌNH CHỮ PHẢI KHỚP TÀI LIỆU / MS SONG (người dùng yêu cầu 30/11/2026): Make Me a Hanzi vẽ theo kiểu đại lục; chữ nào lệch kiểu (vd 為,
+  họ 骨: 骨 體 髓 髏 骷 髑 髅 — nét nhỏ trong ô trên của 骨 phải nằm bên PHẢI) thay bằng AnimCJK zh-Hant hoặc ghép bộ phận ở `tools/strokes_src.py`
+  (`OVERRIDE`/`RAD`/`_ghep`). Thêm chữ mới → so hoạt hình với ảnh `han/` BẰNG MẮT từng bộ phận (quét tự động bỏ sót chỗ lệch nhỏ).
 - `han/<mã hex>.webp` = ảnh từng chữ vẽ bằng MS Song (320x320, chữ 256px ở giữa). Trên máy KHÔNG cài MS Song (máy tính bảng,
   điện thoại) app đổi MỌI chữ Hán trên trang sang ảnh này (`songWatch`/`sgText` trong app.js; chữ to `.big`, chữ mẫu ô tập viết).
   Xem luật "Ảnh chữ" ở Luật nội dung. Vẽ: `python tools/render_han.py --missing` (khởi động sẵn: launch.json `renderhan-thieu`) rồi
