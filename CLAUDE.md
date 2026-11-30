@@ -55,8 +55,9 @@
   HÌNH CHỮ PHẢI KHỚP TÀI LIỆU / MS SONG (người dùng yêu cầu 30/11/2026): Make Me a Hanzi vẽ theo kiểu đại lục; chữ nào lệch kiểu (vd 為)
   thay bằng AnimCJK zh-Hant hoặc ghép bộ phận ở `tools/strokes_src.py` (`OVERRIDE`/`RAD`/`_ghep`/`_ghep_mm`). AnimCJK KHÔNG phải lúc nào cũng
   đúng: họ 骨 (骨 體 髓 髏 骷 髑 髅) đúng = MS Song = Make Me a Hanzi (9 nét: nét nhỏ trong ô trên là nét ngang gập nối từ cạnh TRÁI ô, KHÔNG có nét
-  dọc riêng); AnimCJK vẽ thừa nét dọc → SAI (đã dùng nhầm ở commit 668a930, sửa lại 30/11/2026 theo ảnh người dùng gửi); 髏 = AnimCJK + 骨 của
-  Make Me a Hanzi (`_ghep_mm`). Trước khi thay nguồn nét chữ nào: phóng to so với ảnh `han/` + hỏi người dùng nếu chưa chắc. Thêm chữ mới → so hoạt hình với ảnh `han/` BẰNG MẮT từng bộ phận (quét tự động bỏ sót chỗ lệch nhỏ).
+  dọc riêng); AnimCJK vẽ thừa nét dọc → SAI (đã dùng nhầm ở commit 668a930, sửa lại 30/11/2026 theo ảnh người dùng gửi); riêng 體 của
+  Make Me a Hanzi vẽ phần 骨 NGƯỢC (nét dọc riêng + ngang nối sang cạnh phải) → 體 và 髏 = ghép 骨 của Make Me a Hanzi (`_ghep_mm`).
+  Kiểm bằng cách so điểm ảnh ô trên với ảnh `han/` (không chỉ nhìn ảnh thu nhỏ — đã nhìn nhầm 2 lần). Trước khi thay nguồn nét chữ nào: phóng to so với ảnh `han/` + hỏi người dùng nếu chưa chắc. Thêm chữ mới → so hoạt hình với ảnh `han/` BẰNG MẮT từng bộ phận (quét tự động bỏ sót chỗ lệch nhỏ).
 - `han/<mã hex>.webp` = ảnh từng chữ vẽ bằng MS Song (320x320, chữ 256px ở giữa). Trên máy KHÔNG cài MS Song (máy tính bảng,
   điện thoại) app đổi MỌI chữ Hán trên trang sang ảnh này (`songWatch`/`sgText` trong app.js; chữ to `.big`, chữ mẫu ô tập viết).
   Xem luật "Ảnh chữ" ở Luật nội dung. Vẽ: `python tools/render_han.py --missing` (khởi động sẵn: launch.json `renderhan-thieu`) rồi
