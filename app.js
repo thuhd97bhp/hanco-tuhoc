@@ -436,11 +436,24 @@
     var p = new firebase.auth.GoogleAuthProvider();
     if (p.setCustomParameters) p.setCustomParameters({ prompt: "select_account" }); // luôn hiện danh sách tài khoản Google (đổi tài khoản không bị tự vào lại tài khoản cũ)
     ssSet(DN, "1"); // vừa bấm Đăng nhập (giữ được qua kiểu đăng nhập redirect)
+    var bad = function (e) { ssDel(DN); if (e && e.code !== "auth/popup-closed-by-user") toast("Chưa đăng nhập được (" + (e.code || "lỗi") + ")"); };
+    var redir = function () { fb.auth.signInWithRedirect(p).catch(bad); };
+    // Máy tính bảng / điện thoại (30/11/2026): cửa sổ bật lên mở thành thẻ mới, hay hỏng khi trả kết quả về (auth/internal-error trên
+    // Galaxy Tab) → dùng thẳng kiểu chuyển trang. Chỉ khi authDomain cùng tên miền trang (Hosting): bản GitHub Pages / máy thử dùng
+    // firebaseapp.com thì chuyển trang lại vướng chặn bộ nhớ bên thứ ba → giữ cửa sổ bật lên.
+    if (FB_CONFIG.authDomain === location.hostname && isTouchDev()) return redir();
     fb.auth.signInWithPopup(p).catch(function (e) {
-      if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-environment" || e.code === "auth/cancelled-popup-request")) fb.auth.signInWithRedirect(p);
-      else { ssDel(DN); if (e && e.code !== "auth/popup-closed-by-user") toast("Chưa đăng nhập được (" + (e.code || "lỗi") + ")"); }
+      if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-environment" || e.code === "auth/cancelled-popup-request" || e.code === "auth/internal-error")) redir();
+      else bad(e);
     });
   };
+  // máy cảm ứng (máy tính bảng / điện thoại), kể cả Chrome trên máy tính bảng Android đang ở chế độ "trang cho máy tính" (UA giống Linux)
+  function isTouchDev() {
+    var ua = navigator.userAgent || "";
+    if (/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(ua)) return true;
+    if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return true; // iPad đời mới báo là Mac
+    try { return matchMedia("(pointer: coarse)").matches && matchMedia("(hover: none)").matches; } catch (e) { return false; }
+  }
   // đồng bộ ngay và chờ lần ghi đang chạy xong (tối đa ~10 giây); trả true nếu tài khoản đã có đủ phần học trên máy
   function fbFlush() {
     return fbNow().then(function () {
