@@ -5,6 +5,29 @@
 - Link chính: https://hanco-tuhoc.web.app (Firebase Hosting, dự án `hanco-tuhoc`). Bản phụ:
   GitHub Pages thuhd97bhp/hanco-tuhoc (repo CÔNG KHAI — không commit bí mật, không commit `tools/`).
 
+## LUẬT TỐI THƯỢNG: CẬP NHẬT APP KHÔNG ĐƯỢC ĐỔI HAY LÀM MẤT SỐ LIỆU NGƯỜI HỌC (người dùng yêu cầu 30/11/2026)
+- Mỗi lần cập nhật app (mã app.js/games.js/index.html/sw.js, dữ liệu app-data.json…, luật Firestore, phát hành) TUYỆT ĐỐI
+  không được làm thay đổi hay mất BẤT CỨ số liệu nào của người học, kể cả số liệu trên BẢNG XẾP HẠNG. Mọi số liệu phải giữ
+  nguyên như trước khi cập nhật.
+- ĐƯỢC đổi: số phiên bản app (VERSION trong sw.js…) và thông tin của riêng app — đó không phải số liệu người học.
+- Số liệu người học = mọi thứ người học đã học, đã luyện, đã đạt được (không chỉ có những thứ sau): điểm XP, cấp, chuỗi ngày
+  + kỷ lục chuỗi, huy hiệu mọi cấp, cúp tuần, giải đấu + nhóm, thứ hạng, `S.rec`; % tiến độ, số chữ/từ/câu/bộ thủ/loại từ đã
+  học, lịch ôn từng thẻ, kết quả luyện tập / thi thử, nhật ký học; kho khó, playlist, ghi chú, cách nhớ + số sao, ảnh đại
+  diện (+ hình mặc định đang giữ), kỳ học + ngày thi, cài đặt, bài đang dở, hồ sơ; trên bảng xếp hạng: mọi dòng, mọi cột của
+  `hanco_bxh/tong` và các bản chốt `hanco_bxh/c<k>` (cúp + giải `g`).
+- Chỉ 2 việc được làm số đổi: người học tự học / chơi; quản trị CHỦ ĐỘNG bấm (khóa, xóa, ẩn, "Tính lại giải đấu"…). Bản cập
+  nhật không bao giờ tự đổi số.
+- Đổi cách tính (công thức XP, mốc lên cấp, điều kiện huy hiệu, cách chia nhóm / thăng / xuống giải, giới hạn trong luật
+  Firestore…) → chỉ áp dụng từ nay về sau; số đã có giữ nguyên, không tính lại, không thu hồi. Không làm được vậy → DỪNG, hỏi
+  người dùng.
+- Trường hợp % tiến độ có thể giảm dù không mất mục nào: thêm tài liệu mới làm tăng tổng số mục của một kỳ (% = số đã học /
+  tổng) → PHẢI báo người dùng TRƯỚC khi phát hành (kỳ nào, % trước → sau).
+- Mã mới không được xóa / ghi đè mù dữ liệu người học trên Firestore; không chạy lệnh / script sửa dữ liệu thật trừ khi người
+  dùng yêu cầu rõ. Luật Firestore mới không được chặn lần ghi hợp lệ của app (bản cũ lẫn bản mới).
+- Trước mỗi lần phát hành phải CHỨNG MINH: chạy `test-merge.js`, `test-sync.js`, `test-owner.js` (+ `test-rules.js` nếu đổi
+  luật, `sim-gd.js` nếu đụng xếp hạng / giải đấu); nạp bản sao tiến độ cũ vào bản mới, so XP, cấp, chuỗi, huy hiệu, số thẻ đã
+  học, cúp, giải: TRƯỚC = SAU; báo kết quả cho người dùng. Sau deploy mở link thật xem Xếp hạng + Hồ sơ không đổi số.
+
 ## Cấu trúc
 - `index.html` = HTML + toàn bộ CSS (token màu sáng/tối trên `:root`) + nạp Firebase rồi `app.js`, `games.js`.
 - `app.js` = lõi: dữ liệu, trạng thái `S`, SRS, lộ trình ôn thi THEO KỲ (đọc `terms` trong app-data.json), đồng bộ Firebase, router, các màn hình.
@@ -90,6 +113,7 @@
     trong sw.js + deploy hosting. `--check` = chỉ kiểm tra (không đổi sw.js, không deploy).
 
 ## Luật dữ liệu người học — BẮT BUỘC
+- Trên hết: "LUẬT TỐI THƯỢNG" ở đầu file — cập nhật app không được đổi hay làm mất số liệu người học / bảng xếp hạng.
 - Tiến độ = `S` (`{v,start,set,it,xp,streak,best,log,badges,upd}` + về sau `itT,gm,hard,pl,note,plans,lt,cup,rec,meo`), `it[id] = [rBox,rDue,wBox,wDue,lapses,introDay]`
   (ngày = số ngày kể từ epoch theo giờ máy; wBox = -1 nếu không có thẻ viết). Lưu 3 nơi:
   localStorage `hanco-tuhoc-v1`, Firestore `hanco_progress/{uid}` (`data` = chuỗi JSON của S, `upd`, `ver`),
@@ -344,7 +368,7 @@ như mục sau; vẫn sao lưu, kiểm tra đầy đủ. Chỉ dừng hỏi khi:
   1. Ý hiểu: nhắc lại yêu cầu bằng lời của mình (nêu rõ chỗ còn mơ hồ và cách mình định hiểu).
   2. Sẽ sửa: những file/phần nào, làm gì; những gì KHÔNG đụng tới.
   3. Rủi ro và cách khắc phục: với MỖI rủi ro (tiến độ người học S/localStorage/Firestore,
-     nội dung đề cương, link đang dùng, máy khác/điện thoại) ghi rõ:
+     số liệu bảng xếp hạng (xem LUẬT TỐI THƯỢNG), nội dung đề cương, link đang dùng, máy khác/điện thoại) ghi rõ:
      (a) rủi ro gì; (b) cách khắc phục cụ thể sẽ LÀM; (c) cách chứng minh đã khắc phục.
      Khắc phục là một phần của việc sửa: phải làm thật, không chỉ nêu. Không khắc phục được
      → nói rõ và để người dùng quyết.
