@@ -4188,10 +4188,15 @@
     s.removeAllRanges(); s.addRange(r);
   }
   // màu / nền / cỡ / xóa định dạng: tô bằng màu "đánh dấu" #01gg0v rồi đổi thẻ font đó thành span có lớp (g = nhóm, v = mức)
+  // Thay thẻ font → span làm trình duyệt mất vùng bôi đen: ghi vị trí (số ký tự) trước, bôi đen lại sau — giữ bôi đen như Google Docs
+  // (người dùng yêu cầu 30/11/2026: bôi đen chỉ mất khi người học tự bấm chỗ khác / gõ chữ)
   function noteMark(ed) {
+    var sel = window.getSelection(), a = -1, f0 = -1, did = false;
+    if (sel && sel.rangeCount && ed.contains(sel.anchorNode) && ed.contains(sel.focusNode)) { a = edOff(ed, sel.anchorNode, sel.anchorOffset); f0 = edOff(ed, sel.focusNode, sel.focusOffset); }
     $$("font[color], span[style]", ed).forEach(function (f) {
       var c = (f.getAttribute("color") || f.style.color || "").toLowerCase(), m = /^#01(0[1-4])0(\d)$/.exec(c) || /^rgb\(1, ([1-4]), (\d)\)$/.exec(c);
       if (!m) return;
+      did = true;
       var g = NOTE_G[+m[1]], v = +m[2], s = document.createElement("span");
       s.className = g === "x" ? "tc0 hl0 fs2" : g + v;
       while (f.firstChild) s.appendChild(f.firstChild);
@@ -4201,6 +4206,12 @@
         if (x.tagName === "SPAN") x.className = x.className.split(/\s+/).filter(function (k) { return k && k.slice(0, 2) !== g; }).join(" ");
       });
     });
+    if (!did || a < 0) return;
+    try {
+      var ra = edAt(ed, a), rf = edAt(ed, f0);
+      sel.removeAllRanges(); if (sel.setBaseAndExtent) sel.setBaseAndExtent(ra.startContainer, ra.startOffset, rf.startContainer, rf.startOffset); else sel.addRange(ra);
+      ed._rng = sel.getRangeAt(0).cloneRange();
+    } catch (e) { }
   }
   function noteSet(ed, cls) {
     var g = cls === "x" ? 4 : NOTE_G.indexOf(cls.slice(0, 2)), v = cls === "x" ? 0 : +cls.slice(2);
@@ -4950,10 +4961,13 @@
       lsSet(GOPY_QT, JSON.stringify({ t: Math.max(+jget(GOPY_QT).t || 0, all.length ? gopyMs(all[0].upd) : 0), c: Date.now() })); // đã xem → không báo lại các góp ý này
       function opt(v, t, k) { return '<option value="' + v + '"' + (QTG[k] === v ? " selected" : "") + ">" + t + "</option>"; }
       var vis = all.filter(function (x) { var tt = x.tt || "moi"; return (QTG.f === "" || (QTG.f === "chua" ? tt === "moi" || tt === "dang" : tt === QTG.f)) && (!QTG.lo || x.lo === QTG.lo); });
-      var h = '<div class="card"><h2>Góp ý của người học</h2><p class="sub">Người học gửi ở Cài đặt → Góp ý cho app (hoặc menu ảnh đại diện). Đổi trạng thái / viết trả lời rồi bấm <b>Lưu</b>: người học thấy trạng thái và trả lời ở danh sách góp ý của họ (và nhận thông báo, chậm tối đa khoảng 1 giờ). Muốn Claude sửa: bấm <b>Tải góp ý đang hiện (.md)</b> rồi gửi tệp (kèm ảnh tải về) cho Claude.</p>' +
-        '<p class="nsm">' + all.length + " góp ý mới nhất: <b>" + cnt.moi + "</b> mới · " + cnt.dang + " đang làm · " + cnt.xong + " đã xong · " + cnt.bo + " không làm. Ảnh đang lưu: ~" + (kb >= 1048576 ? (kb / 1048576).toFixed(1) + " MB" : Math.round(kb / 1024) + " KB") + " (Firestore miễn phí: 1 GB cho mọi dữ liệu).</p>" +
-        '<div class="row qtch-f"><label class="nsm">Trạng thái <select id="qgf">' + opt("chua", "Chưa xong (mới + đang làm)", "f") + opt("moi", "Mới", "f") + opt("dang", "Đang làm", "f") + opt("xong", "Đã xong", "f") + opt("bo", "Không làm", "f") + opt("", "Tất cả", "f") + "</select></label>" +
-        '<label class="nsm">Loại <select id="qglo">' + opt("", "Tất cả", "lo") + GOPY_LO.map(function (x) { return opt(x[0], x[1], "lo"); }).join("") + "</select></label></div>" +
+      var kbTxt = kb >= 1048576 ? (kb / 1048576).toFixed(1) + " MB" : Math.round(kb / 1024) + " KB";
+      function stat(n, t, cls) { return '<div class="gopy-stat' + (cls || "") + '"><b>' + n + "</b><span>" + t + "</span></div>"; }
+      var h = '<div class="card gopy-top"><h2>Góp ý của người học</h2><p class="sub">Người học gửi ở Cài đặt → Góp ý cho app (hoặc menu ảnh đại diện). Đổi trạng thái / viết trả lời rồi bấm <b>Lưu</b>: người học thấy trạng thái và trả lời ở danh sách góp ý của họ (và nhận thông báo, chậm tối đa khoảng 1 giờ). Muốn Claude sửa: bấm <b>Tải góp ý đang hiện (.md)</b> rồi gửi tệp (kèm ảnh tải về) cho Claude.</p>' +
+        '<div class="gopy-stats">' + stat(cnt.moi, "Mới", " moi") + stat(cnt.dang, "Đang làm") + stat(cnt.xong, "Đã xong") + stat(cnt.bo, "Không làm") + "</div>" +
+        '<p class="gopy-foot">Đang xem ' + all.length + " góp ý mới nhất · ảnh đang lưu ~" + kbTxt + " (Firestore miễn phí: 1 GB cho mọi dữ liệu).</p>" +
+        '<div class="row qtch-f gopy-filt"><label>Trạng thái <select id="qgf">' + opt("chua", "Chưa xong (mới + đang làm)", "f") + opt("moi", "Mới", "f") + opt("dang", "Đang làm", "f") + opt("xong", "Đã xong", "f") + opt("bo", "Không làm", "f") + opt("", "Tất cả", "f") + "</select></label>" +
+        '<label>Loại <select id="qglo">' + opt("", "Tất cả", "lo") + GOPY_LO.map(function (x) { return opt(x[0], x[1], "lo"); }).join("") + "</select></label></div>" +
         '<div class="row gopy-btns"><button type="button" class="btn sm primary" id="qgdl"' + (vis.length ? "" : " disabled") + ">Tải góp ý đang hiện (.md)</button>" + (nx ? '<button type="button" class="btn sm" id="qgax">Xóa ảnh của ' + nx + " góp ý đã xong / không làm</button>" : "") + "</div></div>";
       h += '<div class="gopy-list qt">' + (vis.length ? vis.map(gopyItemQt).join("") : '<p class="sub">Không có góp ý nào khớp bộ lọc.</p>') + "</div>";
       if (all.length >= qtGopyN) h += '<div class="row"><button type="button" class="btn sm" id="qgmore">Xem thêm góp ý cũ hơn</button></div>';
