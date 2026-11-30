@@ -6498,7 +6498,7 @@
     h += bars("Chữ thông dụng", COMMON_C, s1[0], s1[1], s1[2]) + bars("Từ thông dụng", COMMON_W, s3[0], s3[1], s3[2]) + bars("Toàn bộ chữ", D.chars.length, s2[0], s2[1], s2[2]) + bars("Toàn bộ từ", D.words.length, s4[0], s4[1], s4[2]) + bars("214 bộ thủ", 214, s5[0], s5[1], -1) + bars(D.sents.length + " câu đề cương", D.sents.length, s6[0], s6[1], -1);
     h += "</div>";
     h += '<div class="card"><h2>Cấp ' + L.l + ' · ' + fmt(S.xp) + ' XP</h2><div class="bar" aria-label="Kinh nghiệm"><i class="b" style="width:' + Math.round(100 * L.cur / L.need) + '%"></i></div><p class="sub" style="margin-top:6px">Còn ' + (L.need - L.cur) + " XP để lên cấp " + (L.l + 1) + ". Chuỗi ngày học: " + (S.streak.d >= today() - 1 ? S.streak.c : 0) + " ngày.</p>";
-    h += '<div class="row" style="margin-top:14px"><h3 style="margin:0">Huy hiệu</h3><span class="spacer"></span><a class="btn sm" href="#xh-toi">Kỷ lục &amp; huy hiệu</a></div>' + badgesHome();
+    h += '<div class="row bdhead"><h3 style="margin:0">Huy hiệu</h3><span class="spacer"></span><a class="btn sm" href="#xh-toi">Kỷ lục &amp; huy hiệu</a></div>' + badgesHome();
     var hard = HC.hard().slice(0, 12);
     var nk = HC.hardList().length;
     h += '<h3>Chữ hay quên</h3>' + (hard.length ? '<div class="minis">' + hard.map(miniHTML).join("") + '</div><p style="margin-top:8px"><a class="btn sm" href="#on-kho">Ôn riêng chữ hay quên</a></p>' : '<p class="sub">Chưa có. Chữ nào bạn quên từ 2 lần trở lên sẽ tự vào đây.</p>');
@@ -7203,6 +7203,22 @@
       var b = $("#kaddf", v); if (b) b.onclick = function () { var t = Date.now(); forget.forEach(function (it) { S.hard[it.id] = t; }); save(); toast("Đã thêm " + forget.length + " mục vào kho khó"); drawKho(); };
     }
     // thẻ "Từ đã học": mọi chữ / từ / câu / bộ thủ đã học (có thẻ trong S.it), chia 4 tab con, nút ☆ thêm vào kho khó
+    // nút ⋯ cạnh ô tìm: hiện N mục mới học gần nhất, mỗi loại 1 số riêng (0 = tất cả); lưu RIÊNG từng máy ở localStorage "hanco-dahoc-n", không thuộc S
+    var DA_KEY = "hanco-dahoc-n", DA_NAME = { c: "chữ", w: "từ", s: "câu", r: "bộ thủ" };
+    function daLim(t) { try { var o = JSON.parse(localStorage.getItem(DA_KEY) || "{}"), n = +(o && o[t]) || 0; return n > 0 ? Math.floor(n) : 0; } catch (e) { return 0; } }
+    function daSetLim(t, n) { try { var o = JSON.parse(localStorage.getItem(DA_KEY) || "{}"); if (!o || typeof o !== "object") o = {}; if (n > 0) o[t] = n; else delete o[t]; localStorage.setItem(DA_KEY, JSON.stringify(o)); } catch (e) { } }
+    function daPick() {
+      var cur = daLim(dt), nm = DA_NAME[dt];
+      var pm = modal('<h2>Hiện ' + nm + ' mới học gần nhất</h2><p class="sub">Chọn số ' + nm + ' mới học gần nhất muốn hiện ở danh sách. Ô tìm kiếm vẫn tìm trong mọi ' + nm + ' đã học. Cài đặt này lưu riêng trên máy này.</p><div class="row dalim">' + [0, 10, 15, 20, 30, 50].map(function (n) {
+        return '<button type="button" class="btn' + (cur === n ? " primary" : "") + '" data-dl="' + n + '" aria-pressed="' + (cur === n) + '">' + (n ? n : "Tất cả") + "</button>";
+      }).join("") + '</div><div class="row dalim"><label class="field" style="flex:1"><span>Số khác</span><input type="number" id="dln" min="1" max="9999" inputmode="numeric" value="' + (cur && [10, 15, 20, 30, 50].indexOf(cur) < 0 ? cur : "") + '" placeholder="vd 25"></label><button type="button" class="btn" id="dlok" style="align-self:end">Áp dụng</button></div><div class="row acts"><button class="btn" data-x>Đóng</button></div>');
+      function set(n) { daSetLim(dt, n); pm.close(); dN = SHOW; drawDa(); toast(n ? "Hiện " + n + " " + nm + " mới học gần nhất" : "Hiện tất cả " + nm + " đã học"); }
+      pm.el.addEventListener("click", function (e) { var b = e.target.closest("[data-dl]"); if (b) set(+b.getAttribute("data-dl")); });
+      var inp = $("#dln", pm.el);
+      function ok() { var n = Math.floor(+inp.value); if (!(n >= 1)) { inp.focus(); return toast("Gõ một số từ 1 trở lên"); } set(Math.min(n, 9999)); }
+      $("#dlok", pm.el).onclick = ok;
+      inp.onkeydown = function (e) { if (e.key === "Enter") ok(); };
+    }
     function learned() {
       return Object.keys(S.it).filter(function (id) { return ITEM[id]; })
         .sort(function (a, b) { return (S.it[b][5] || 0) - (S.it[a][5] || 0) || (ITEM[a].rank || 0) - (ITEM[b].rank || 0); }).map(function (id) { return ITEM[id]; });
@@ -7215,9 +7231,10 @@
         return '<button type="button" class="btn sm' + (dt === x[0] ? " primary" : "") + '" data-dt="' + x[0] + '" aria-pressed="' + (dt === x[0]) + '">' + x[1] + ' <span class="num">' + cnt[x[0]] + "</span></button>";
       }).join("") + "</div>";
       h += '<p class="sub">Mọi chữ, từ, câu, bộ thủ bạn đã học (mới học xếp trước). Bấm ☆ để thêm vào kho khó, bấm ★ để bỏ ra.</p>';
-      h += '<div class="card"><div class="field"><input type="search" id="dq" value="' + esc(dq) + '" placeholder="Tìm theo chữ Hán, âm (không dấu cũng được) hoặc nghĩa" aria-label="Tìm trong mục đã học"></div><div class="list" id="dl"></div></div>';
+      h += '<div class="card"><div class="row daq"><input type="search" id="dq" value="' + esc(dq) + '" placeholder="Tìm theo chữ Hán, âm (không dấu cũng được) hoặc nghĩa" aria-label="Tìm trong mục đã học"><button type="button" class="more" id="dlim" aria-label="Tùy chỉnh số mục mới học hiện ra" title="Tùy chỉnh số mục mới học hiện ra">⋯</button></div><p class="sub dalimt" id="dlt"></p><div class="list" id="dl"></div></div>';
       v.innerHTML = h;
       drawDaList(all);
+      $("#dlim", v).onclick = daPick;
       var t = null, inp = $("#dq", v);
       inp.oninput = function () { clearTimeout(t); t = setTimeout(function () { dq = inp.value; dN = SHOW; drawDaList(); }, 150); };
     }
@@ -7226,10 +7243,13 @@
       all = all || learned();
       var q = dq.trim(), qf = fold(q);
       var list = all.filter(function (it) { return it.type === dt && (!q || it.key.indexOf(q) >= 0 || fold(it.am).indexOf(qf) >= 0 || fold(it.ns).indexOf(qf) >= 0 || fold(it.nb).indexOf(qf) >= 0); });
-      box.innerHTML = list.length ? list.slice(0, dN).map(function (it) {
+      var lim = q ? 0 : daLim(dt), shown = lim ? Math.min(lim, list.length) : dN, lt = $("#dlt", v); // có số giới hạn → hiện đủ N mục ngay; đang tìm → tìm trong mọi mục
+      if (lim) list = list.slice(0, lim);
+      if (lt) { var L0 = daLim(dt); lt.textContent = !L0 ? "" : q ? "Đang tìm trong mọi " + DA_NAME[dt] + " đã học." : "Đang hiện " + list.length + " " + DA_NAME[dt] + " mới học gần nhất (bấm ⋯ để đổi)."; lt.hidden = !lt.textContent; }
+      box.innerHTML = list.length ? list.slice(0, shown).map(function (it) {
         var on = isHard(it.id);
         return khoRowHTML(it, '<button type="button" class="more kstar' + (on ? " on" : "") + '" data-ks="' + it.id + '" aria-pressed="' + on + '" aria-label="' + (on ? "Bỏ khỏi kho khó" : "Thêm vào kho khó") + '" title="' + (on ? "Bỏ khỏi kho khó" : "Thêm vào kho khó") + '">' + (on ? "★" : "☆") + "</button>");
-      }).join("") + moreRow(list.length, dN, "d")
+      }).join("") + (lim ? "" : moreRow(list.length, dN, "d"))
         : '<p class="sub" style="padding:8px">' + (q ? "Không tìm thấy mục nào." : "Chưa học mục nào loại này.") + "</p>";
     }
     function drawPls() {
