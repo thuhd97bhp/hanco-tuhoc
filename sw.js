@@ -1,5 +1,5 @@
 /* Hán cổ tự học — service worker: cho app mở và chạy được khi không có mạng */
-var VERSION = "hanco-v20261202125810";
+var VERSION = "hanco-v20261202132835";
 var SHELL = ["./", "./index.html", "./app.js", "./games.js", "./app-data.json", "./app-strokes.json", "./sach.json", "./manifest.webmanifest",
   "./icon.png", "./icon-32.png", "./icon-512.png", "./icon-maskable-192.png", "./icon-maskable-512.png"];
 var CDN = [
