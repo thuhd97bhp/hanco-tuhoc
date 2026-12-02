@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#b03a2e">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#18202a" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
@@ -1258,6 +1260,21 @@ html.gate .topbar { display: none; }
 .a4am .a4c b { font-size: 13.5mm; padding-top: 2.6mm; }
 .a4am .a4c img { width: 15.5mm; height: 15.5mm; margin-top: 2.6mm; }
 #a4out { display: none; }
+/* BẢN CÀI (người dùng yêu cầu 02/12/2026): chạm giữ nút / thẻ / thanh mục / ô viết không bôi đen chữ, không bật menu "Sao chép / Lưu ảnh"
+   (máy tính bảng, điện thoại). Chữ nội dung (câu, ghi chú, giải thích, nghĩa ở khung chi tiết…) vẫn bôi đen được; ô gõ luôn bôi đen được. */
+.btn, button, .topbar, nav.menu, .pop, .avmenu, .acts, .fc, .gcard, .task, .tile, .choice, .chip, .pill, .memo, .slots, .lttile, .radgrid,
+.lttabs, .tabs1, .tabs2, .qtnav, .kschoice, .vopt, .drop, .ani, .gds, .lvup, .xpfly, .xpbadge, .toast, .swnew,
+canvas.pad, .padwrap, .wpadc, .songimg, .av, .avtop, .tbxbtn { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.fc .sent, .fc .note, .fc .giai, .note .nt, .giai .gv, input, textarea, select, [contenteditable], [contenteditable] * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+img { -webkit-touch-callout: none; }
+.sview .sbody img { -webkit-touch-callout: default; }
+/* dải "Đã có bản mới · Tải lại" (swNew trong app.js): nằm trong dòng chảy trang, trên #view → không che thanh mục / nút */
+.swnew { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; margin-bottom: -2px; }
+.swnew .swn-t { flex: 1 1 240px; min-width: 0; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--ink); font-size: 0.9rem; line-height: 1.35; }
+/* thanh dọc: body đã lùi --side + lề tai thỏ bên trái → .wrap không cộng lề tai thỏ lần nữa */
+@media (min-width: 640px) and (orientation: landscape) {
+  .wrap:not(.tb) { padding-left: 16px; }
+}
 @media print {
   .topbar, body::before, .noprint { display: none !important; }
   body { background: #fff; }

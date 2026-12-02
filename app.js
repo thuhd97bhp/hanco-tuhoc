@@ -3367,7 +3367,7 @@
     function navHTML() { return '<nav class="qtnav tabs1" id="xhnav" aria-label="Các bảng xếp hạng">' + XH_TABS.filter(function (a) { return !(pool && a[0] === "tuan"); }).map(function (a) { return '<a class="btn sm" href="#xh' + (a[0] ? "-" + a[0] : "") + '"' + (a[0] === sec ? ' aria-current="page"' : "") + ">" + a[1] + "</a>"; }).join("") + "</nav>"; }
     function toPool(st, T) { // sau khi biết trạng thái giải tuần này: cập nhật tab, #xh-tuan → Giải đấu
       var p = gdPool(st, T); if (p === pool && !(p && sec === "tuan")) return;
-      pool = p; if (pool && sec === "tuan") { sec = ""; try { history.replaceState(null, "", location.pathname + location.search + "#xh"); } catch (e) { } }
+      pool = p; if (pool && sec === "tuan") { sec = ""; try { history.replaceState(history.state, "", location.pathname + location.search + "#xh"); } catch (e) { } }
       var nv = $("#xhnav", v); if (nv) nv.outerHTML = navHTML();
     }
     v.innerHTML = '<div class="row"><h1 style="margin:0">Xếp hạng</h1><span class="spacer"></span>' + (sec === "toi" ? "" : '<button class="btn sm ghost" type="button" id="xhre">Tải lại</button>') + "</div>" +
@@ -4698,7 +4698,7 @@
       closeSheet();
       if (x.h.indexOf("meo:") === 0) { if (ITEM[x.h.slice(4)]) meoSheet(x.h.slice(4)); }
       else if (x.h === "dan:") danOpen();
-      else if (location.hash === x.h) route(); else location.hash = x.h;
+      else HC.go(x.h.slice(1) || "home");
     });
     tbxOpenEl.querySelector("#tbxx").onclick = function () {
       var b = this;
@@ -6515,10 +6515,77 @@
   HC.route = route;
   // hẹn giờ chỉ chạy nếu người học vẫn ở màn hình đã đặt hẹn
   HC.later = function (fn, ms) { var ep = HC.epoch; return setTimeout(function () { if (HC.epoch === ep) fn(); }, ms); };
+  // ---------- NÚT QUAY LẠI (Android vuốt cạnh / nút Back trình duyệt) — người dùng yêu cầu 02/12/2026 ----------
+  // Lịch sử trình duyệt chỉ có 2 bước của app: NỀN (state hc "b") và ĐỈNH (hc "t"). Có ĐỈNH khi đang ở màn trong (khác Hôm nay) hoặc đang
+  // mở khung (modal, khung chi tiết, sheet, khung hình sách, menu ⋯ / », menu ảnh). Quay lại = về NỀN → popstate: đang mở khung → chỉ đóng
+  // khung trên cùng; không thì về màn trước (NAV.stk, màn trùng thì cắt bớt, Hôm nay luôn ở đáy) rồi dựng lại ĐỈNH; ở Hôm nay không có ĐỈNH
+  // → Quay lại thoát app như app thường. Đóng khung bằng tay ở Hôm nay → gỡ ĐỈNH bằng history.back() có cờ NAV.skip (không đóng 2 lần).
+  // Không thuộc S, không đọc / ghi gì; bài đang dở vẫn nhớ nhờ bdPut lúc học (rời màn bằng cách nào cũng vậy).
+  var NAV = { on: false, skip: 0, stk: ["home"] };
+  function navUrl(h) { return !h || h === "home" ? location.pathname + location.search : "#" + h; }
+  function navTop() { try { var s = history.state; return !!(s && s.hc === "t"); } catch (e) { return false; } }
+  function navStk(h) {
+    h = h || "home";
+    if (h === "home") { NAV.stk = ["home"]; return; }
+    var i = NAV.stk.lastIndexOf(h);
+    if (i > 0) NAV.stk = NAV.stk.slice(0, i + 1); else NAV.stk.push(h);
+    if (NAV.stk.length > 30) NAV.stk = ["home"].concat(NAV.stk.slice(-29));
+  }
+  // các khung đang mở, khung trên cùng trước (kygate "Chọn lộ trình" bắt buộc → không tính, không đóng)
+  function navLayers() {
+    var L = [], p = document.querySelector("body > .pop"), am = document.getElementById("avmenu"), i;
+    if (p) L.push(p);
+    if (am) L.push(am);
+    var ms = $$("body > .modal");
+    for (i = ms.length - 1; i >= 0; i--) L.push(ms[i]);
+    var lm = layer ? layer.firstElementChild : null;
+    if (lm && lm.classList.contains("modal") && !lm.classList.contains("kygate")) L.push(lm);
+    return L;
+  }
+  function navClose(el) {
+    if (el.classList.contains("pop")) { closePop(); return !el.isConnected; }
+    if (el.id === "avmenu") { avMenuClose(); return !el.isConnected; }
+    try { el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); } catch (e) { } // = bấm ra ngoài khung (mọi khung đều đóng như vậy)
+    if (el.isConnected && el === sheetEl) closeSheet();
+    if (el.isConnected && el === sviewEl) closeSview();
+    return !el.isConnected;
+  }
+  function navSync() {
+    if (!NAV.on || NAV.skip) return;
+    var need = (cur || "home") !== "home" || navLayers().length > 0, has = navTop();
+    try {
+      if (need && !has) history.pushState({ hc: "t" }, "", navUrl(cur));
+      else if (!need && has) { NAV.skip++; history.back(); }
+    } catch (e) { }
+  }
+  var navQ = false;
+  function navSoon() { if (navQ) return; navQ = true; Promise.resolve().then(function () { navQ = false; navSync(); }); }
+  function navBase() { try { history.replaceState({ hc: "b" }, "", navUrl(cur)); } catch (e) { } }
+  function navInit() {
+    if (NAV.on || !window.history || !history.pushState || !window.MutationObserver) return;
+    NAV.on = true;
+    if (navTop()) NAV.stk = (cur || "home") === "home" ? ["home"] : ["home", cur]; // tải lại trang khi đang ở ĐỈNH: giữ nguyên
+    else { navBase(); navStk(cur); }
+    try { var mo = new MutationObserver(navSoon); mo.observe(document.body, { childList: true }); if (layer) mo.observe(layer, { childList: true }); } catch (e) { }
+    window.addEventListener("popstate", function (e) {
+      if (NAV.skip) { NAV.skip--; navBase(); navSync(); return; } // bước app tự gỡ
+      var st = e.state;
+      if (st && st.hc === "t") { var h = (location.hash || "#home").slice(1); if (h !== cur) { cur = h; navStk(h); route(); } return; } // nút Tiến
+      // về NỀN: đóng khung trên cùng, không có khung thì về màn trước
+      var L = navLayers();
+      if (L.length) { navClose(L[0]); navBase(); navSync(); return; }
+      if (NAV.stk.length > 1) { NAV.stk.pop(); cur = NAV.stk[NAV.stk.length - 1]; navBase(); route(); navSync(); return; }
+      if ((cur || "home") !== "home") { cur = "home"; NAV.stk = ["home"]; navBase(); route(); return; }
+      navBase(); // đang ở Hôm nay: lần Quay lại sau thoát app
+    });
+    navSync();
+  }
+  HC.nav = function () { return { stk: NAV.stk.slice(), top: navTop(), skip: NAV.skip, len: history.length, layers: navLayers().length }; }; // để thử
   HC.go = function (h) {
-    cur = h;
-    try { history.replaceState(null, "", h === "home" ? location.pathname + location.search : "#" + h); } catch (e) { }
+    cur = h || "home"; navStk(cur);
+    try { history.replaceState(NAV.on ? { hc: navTop() ? "t" : "b" } : null, "", navUrl(cur)); } catch (e) { }
     route();
+    navSync();
   };
   document.addEventListener("click", function (e) {
     var a = e.target.closest('a[href^="#"]');
@@ -7572,7 +7639,10 @@
   var GOI = { job: null, k: 0, n: 0, fail: 0, msg: "", done: 0, inst: null };
   function goiAbs(p) { return new URL(p, document.baseURI || location.href).href; } // cùng gốc với fetch(p) tương đối
   function goiOn() { return !!(window.caches && window.fetch && "serviceWorker" in navigator); }
-  function goiStandalone() { try { return !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; } catch (e) { return false; } }
+  // ?standalone=1 CHỈ ở máy (localhost / 127.0.0.1): giả lập bản đã cài để thử các phần chỉ dành cho bản cài (02/12/2026)
+  var STANDALONE_DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]standalone=1/.test(location.search);
+  function goiStandalone() { if (STANDALONE_DEV) return true; try { return !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; } catch (e) { return false; } }
+  HC.standalone = goiStandalone;
   function goiJSON(u) { return fetch(u, { cache: "no-store", credentials: "omit" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); }
   function goiGhSame() { return goiAbs("./").indexOf(GOI_GH) === 0; } // app đang chạy chính trên GitHub Pages
   // danh sách dấu: fresh = tải mới (no-store); không thì bản sw.js đã lưu trong đệm, chưa có mới tải
@@ -7855,16 +7925,56 @@
     layer = $("#layer");
     prepData(d);
     S = normalize(loadLocal() || blank());
-    window.addEventListener("hashchange", function () { var h = (location.hash || "#home").slice(1); if (h !== cur) { cur = h; route(); } });
+    window.addEventListener("hashchange", function () { var h = (location.hash || "#home").slice(1); if (h !== cur) { cur = h; navStk(h); route(); navSync(); } });
     route();
+    navInit(); // nút Quay lại: đóng khung / về màn trước / ở Hôm nay thì thoát
     initRemote();
     fbInit();
     setTimeout(tbxScan, 1500); // thông báo: việc cần làm hôm nay, ngày thi…
     // ?sw=1 chỉ ở máy (localhost / 127.0.0.1): bật service worker để thử chạy không cần mạng (02/12/2026)
     var swDev = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]sw=1/.test(location.search);
     if ("serviceWorker" in navigator && (location.protocol === "https:" || swDev) && !(window.claude && typeof window.claude.use === "function")) {
-      navigator.serviceWorker.register("sw.js").catch(function () { });
+      swWatch();
+      navigator.serviceWorker.register("sw.js").then(swReg, function () { });
     }
+  }
+  // ---------- DẢI "Đã có bản mới · Tải lại" (người dùng yêu cầu 02/12/2026) ----------
+  // sw.js mới (skipWaiting + clients.claim) nhận quyền → trang đang chạy vẫn là mã cũ → hiện dải nhỏ trên đầu màn (nằm trong dòng chảy
+  // trang nên không che thanh mục / nút), CHỈ tải lại khi người học bấm. Lần đầu cài service worker (trang chưa có controller) không hiện.
+  // App mở lâu không tải lại (bản cài trên máy tính bảng): mỗi lần hiện lại màn hình hỏi sw.js mới ≤ 1 lần/giờ. Không thuộc S.
+  var swHad = false, swShown = false, swChk = 0;
+  function swNew() {
+    if (swShown) return; swShown = true;
+    var b = document.createElement("div"); b.className = "wrap swnew"; b.id = "swnew"; b.setAttribute("role", "status");
+    b.innerHTML = '<span class="swn-t"><b>Đã có bản mới của app.</b> Tải lại để dùng bản mới (bài đang học được giữ nguyên).</span><button type="button" class="btn sm primary" data-swre>Tải lại</button><button type="button" class="btn sm ghost" data-swx aria-label="Để sau">✕</button>';
+    var v = $("#view"); if (v && v.parentNode) v.parentNode.insertBefore(b, v); else document.body.appendChild(b);
+    b.addEventListener("click", function (e) {
+      if (e.target.closest("[data-swx]")) { b.remove(); return; }
+      if (!e.target.closest("[data-swre]")) return;
+      e.target.closest("[data-swre]").disabled = true;
+      var go = function () { try { location.reload(); } catch (x) { } };
+      if (fb.ref && fb.dirty) { var t = setTimeout(go, 4000); fbSync().then(function () { clearTimeout(t); go(); }, function () { clearTimeout(t); go(); }); } // đồng bộ phần còn dở trước
+      else { try { save(); } catch (x) { } go(); }
+    });
+  }
+  HC.swNew = swNew; // để thử
+  function swWatch() {
+    try {
+      swHad = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener("controllerchange", function () { if (swHad) swNew(); swHad = true; });
+    } catch (e) { }
+  }
+  function swReg(reg) {
+    if (!reg) return;
+    reg.addEventListener("updatefound", function () {
+      var w = reg.installing; if (!w) return;
+      w.addEventListener("statechange", function () { if (w.state === "installed" && navigator.serviceWorker.controller && swHad) swNew(); });
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState !== "visible" || swShown || Date.now() - swChk < 3600000) return;
+      swChk = Date.now(); try { reg.update().catch(function () { }); } catch (e) { }
+    });
+    swChk = Date.now();
   }
   function boot() {
     if (window.__HANCO_APP__) return start(window.__HANCO_APP__);

@@ -49,6 +49,18 @@
   "Đăng xuất và xóa"), KHÔNG dùng vào tính toán / chốt cúp / ghi. Tiến độ học ngoại tuyến: đồng bộ như cũ (localStorage → có mạng lại gộp
   `merge()`), có bài thử "mở app lúc mất mạng" trong `test-sync.js`. Không thuộc `S`, không có luật Firestore mới. Thử ngoại tuyến ở máy:
   `?sw=1` (chỉ localhost) bật service worker trên http → tải gói → dừng máy chủ → tải lại trang.
+  TỐI ƯU BẢN CÀI (người dùng duyệt 02/12/2026): (1) NÚT QUAY LẠI (Android vuốt cạnh / Back trình duyệt): lịch sử chỉ có 2 bước của app — NỀN
+  `{hc:"b"}` + ĐỈNH `{hc:"t"}` (có ĐỈNH khi ở màn khác Hôm nay hoặc đang mở khung: modal `#layer`, `body > .modal` (sheet, sview, avmodal), `.pop`,
+  `#avmenu`; khung bắt buộc `kygate` không tính). Quay lại → popstate: đóng khung trên cùng (`navLayers`/`navClose` = bấm nền khung), không có khung
+  → về màn trước (`NAV.stk`, màn trùng thì cắt, Hôm nay ở đáy), ở Hôm nay → thoát app. Đóng khung bằng tay ở Hôm nay → `history.back()` có cờ
+  `NAV.skip`. `navSync` (gọi sau `HC.go`, MutationObserver body + `#layer`) giữ đúng bất biến đó; `HC.go` vẫn replaceState (giữ state) rồi
+  navSync. MỌI chỗ đổi màn phải qua `HC.go` / link `#…` (KHÔNG gán `location.hash`); replaceState khác phải giữ `history.state`. Bài dở vẫn nhớ
+  (bdPut lúc học). `HC.nav()` = trạng thái để thử. (2) DẢI "Đã có bản mới · Tải lại" (`swNew`, `#swnew`, trong dòng chảy trang trên `#view`):
+  controllerchange khi trang đã có controller / updatefound→installed; CHỈ tải lại khi người học bấm (đồng bộ phần dở trước); hiện lại màn hình
+  → `reg.update()` ≤ 1 lần/giờ. `?standalone=1` (chỉ localhost) = giả lập bản cài cho `goiStandalone()` (`HC.standalone`). (3) CSS: chặn bôi đen
+  + menu nhấn giữ trên nút / thẻ / thanh mục / ô viết / ảnh (chữ nội dung, ô gõ, `.giai .gv`, `.note .nt`, `.fc .sent` vẫn bôi đen được);
+  `theme-color` sáng #ffffff / tối #18202a (meta media); thanh dọc không cộng lề tai thỏ 2 lần (`.wrap:not(.tb)`). Manifest `shortcuts`: Ôn tập
+  `#on`, Tập viết `#viet`, Tra cứu `#tra` (nhấn giữ biểu tượng app). Không thuộc `S`, không đọc / ghi Firestore.
 - `app-data.json` = dữ liệu sinh từ `tools/` (chars, words, sents, rads, loaitu; `ltq` câu ví dụ loại từ theo kỳ;
   `exams` đề thi thử; `terms` các kỳ thi (tên đầy đủ / gọi tắt, đề thi thử, bảng loại từ, bộ câu); mục có `kt` = thuộc kỳ nào; `plan` cũ chỉ để bản app cũ còn chạy; `srcs` tên tài liệu; mục có `fo: 1` = thuộc kỳ thi đang ưu tiên). KHÔNG sửa tay.
 - `app-strokes.json` = đường giữa từng nét (Make Me a Hanzi, giấy phép Arphic: `strokes-LICENSE.txt`) để app TỰ CHẤM
@@ -316,9 +328,9 @@ Người dùng học chủ yếu trên máy tính bảng Samsung Galaxy Tab S9 F
 - Không ghi cứng chiều cao/chiều rộng theo px cho khung lớn; dùng `min(…, 100%)`, grid `auto-fit`, và các @media có sẵn cuối
   phần CSS trong index.html (màn rộng/nằm ngang ≥ 900px hoặc ≥ 640px nằm ngang; thanh trên 1 hàng; màn thấp ≤ 820px; rất thấp ≤ 500px).
 - Kiểm tra TRƯỚC KHI PHÁT HÀNH bằng `.claude/layout-check.js` (dán vào console / javascript_tool ở trang app chạy bằng
-  http.server; `layoutSeed()` nếu chưa có thẻ đã học, rồi `await layoutCheck()`), ở đủ các khung: điện thoại dọc 375×660 và
-  375×812, điện thoại ngang 740×360, máy tính bảng ngang 1280×650 và 1280×590, máy tính bảng dọc 800×1180, máy tính 1366×650
-  và 1920×960. Phải không còn dòng "LOI". Màn mới → thêm tên màn vào danh sách trong script nếu script chưa tự đi tới.
+  http.server; `layoutSeed()` nếu chưa có thẻ đã học, rồi `await layoutCheck()`), ở đủ các khung: điện thoại dọc 375×660,
+  375×760, 375×812 và 412×860, điện thoại ngang 740×360, máy tính bảng ngang 1280×650, 1280×590, 1280×730 và 1280×800 (bản cài chạy toàn
+  màn hình, không thanh địa chỉ → khung cao hơn; thêm 02/12/2026), máy tính bảng dọc 800×1180, máy tính 1366×650 và 1920×960 (12 khung). Phải không còn dòng "LOI". Màn mới → thêm tên màn vào danh sách trong script nếu script chưa tự đi tới.
 - Chạy kiểm tra trên Ở CẢ CHẾ ĐỘ ẢNH CHỮ (người dùng yêu cầu 25/11/2026): mở trang với `?song=img` (giống máy tính bảng / điện
   thoại không có MS Song) và chạy lại `layoutCheck()` ở đủ 8 khung. Chế độ này chạy thêm mã đổi chữ sang ảnh nên lỗi chỉ xảy ra
   trên máy tính bảng (vd app đơ cứng) chỉ thấy được ở đây. Đạt khi: không dòng "LOI", lệnh chạy xong không bị treo (trang treo →
