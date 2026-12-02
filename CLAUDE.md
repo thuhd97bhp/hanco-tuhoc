@@ -36,7 +36,19 @@
 - `sw.js` = service worker cho chạy ngoại tuyến (mã app: mạng trước, mất mạng dùng đệm; Firebase
   SDK/phông: đệm trước; KHÔNG bao giờ đệm request Firestore/Auth). Ảnh `han/` ở đệm RIÊNG `hanchu-v1` (không bị xóa khi đổi
   VERSION; lúc kích hoạt so `han-dau.json` = dấu md5 từng ảnh do release.py sinh → chỉ tải lại ảnh đã vẽ lại). Đệm `dem-v1` = số byte
-  Hosting đã tải (bộ đếm hạn mức). Đệm không bắt đầu bằng "hanco-" (`hanchu-v1`, `dem-v1`, `sach-v1`) không bị xóa khi phát hành.
+  Hosting đã tải (bộ đếm hạn mức). Đệm không bắt đầu bằng "hanco-" (`hanchu-v1`, `dem-v1`, `sach-v1`, `goi-v1`, `thuvien-v1`, `anhmd-v1`) không bị xóa khi phát hành.
+  `net/` + `giai/` ở đệm RIÊNG `goi-v1` (so `goi-dau.json` như ảnh chữ); thư viện Firebase + phông ở `thuvien-v1`. Xem mục "CÀI APP + DÙNG KHÔNG CẦN MẠNG".
+- CÀI APP + DÙNG KHÔNG CẦN MẠNG (người dùng yêu cầu 02/12/2026): `manifest.webmanifest` + `icon-512.png`, `icon-maskable-192/512.png` (漢 MS Song
+  trên nền #b03a2e) → Chrome Android "Cài đặt ứng dụng" (ứng dụng web cài được, KHÔNG có APK). Cài đặt → thẻ "Cài app & dùng không cần mạng"
+  (`#caidat-mang`, `goiCard`; nút "Cài app lên máy này" khi Chrome báo `beforeinstallprompt`, không thì hướng dẫn) → "Tải toàn bộ" (`goiRun`, CHỈ khi
+  người học bấm): ảnh `han/` (chỉ máy không có MS Song) → `hanchu-v1`, `net/` + `giai/` → `goi-v1`, ảnh mặc định → `anhmd-v1`; mỗi tệp lấy từ bản
+  GitHub Pages khi dấu ở đó (`han-dau.json`/`goi-dau.json` của GitHub) KHỚP dấu Firebase — đỡ hạn mức tải ra 360 MB/ngày — không thì từ Firebase;
+  12 tệp song song, xin `storage.persist()`. Trước khi tải chạy `goiDauSync` (như `dauCheck` trong sw.js). `goiHint`: app đã cài mà chưa tải đủ →
+  1 thông báo `tbxAdd("goi-goiy")`. Hình trang sách tải riêng: "Tải hết về máy này" ở thẻ Hình trang sách nay cho MỌI thành viên (người dùng đồng ý
+  02/12/2026). Xếp hạng không tải được → hiện bảng đã tải lần trước, CHỈ ĐỂ XEM (`xhSnapSave`/`xhSnapGet`, localStorage `hanco-xh-ban` {u, s}; xóa khi
+  "Đăng xuất và xóa"), KHÔNG dùng vào tính toán / chốt cúp / ghi. Tiến độ học ngoại tuyến: đồng bộ như cũ (localStorage → có mạng lại gộp
+  `merge()`), có bài thử "mở app lúc mất mạng" trong `test-sync.js`. Không thuộc `S`, không có luật Firestore mới. Thử ngoại tuyến ở máy:
+  `?sw=1` (chỉ localhost) bật service worker trên http → tải gói → dừng máy chủ → tải lại trang.
 - `app-data.json` = dữ liệu sinh từ `tools/` (chars, words, sents, rads, loaitu; `ltq` câu ví dụ loại từ theo kỳ;
   `exams` đề thi thử; `terms` các kỳ thi (tên đầy đủ / gọi tắt, đề thi thử, bảng loại từ, bộ câu); mục có `kt` = thuộc kỳ nào; `plan` cũ chỉ để bản app cũ còn chạy; `srcs` tên tài liệu; mục có `fo: 1` = thuộc kỳ thi đang ưu tiên). KHÔNG sửa tay.
 - `app-strokes.json` = đường giữa từng nét (Make Me a Hanzi, giấy phép Arphic: `strokes-LICENSE.txt`) để app TỰ CHẤM
@@ -98,7 +110,7 @@
   [[thành phần, vị trí]], KHÔNG có hình, lên hosting) + `tools/work/sach/sach.pack` (hình PNG base64 630 trang ~46 MB, CHỈ ở máy).
   Quản trị đưa gói lên KHO CHUNG (Bước 6, 27/11/2026): tab Quản trị → Hình sách → Firestore `hanco_sach/p<vị trí>` (+ `hanco_sach/info`
   = độ dài từng trang đã đưa, để đưa tiếp / chỉ đưa trang mới/đổi); mọi thành viên đang hoạt động đọc, chỉ quản trị ghi. Bản riêng cũ
-  `hanco_progress/{uid}/sach/` chỉ còn đọc/xóa (app đọc kho chung trước, bản riêng sau). "Tải hết về máy này" CHỈ quản trị. App hiện khung `.sach` trong chi tiết chữ + bộ thủ (`sachFill`,
+  `hanco_progress/{uid}/sach/` chỉ còn đọc/xóa (app đọc kho chung trước, bản riêng sau). "Tải hết về máy này": mọi thành viên (chỉ quản trị 27/11–02/12/2026; mở cho mọi người để dùng không cần mạng). App hiện khung `.sach` trong chi tiết chữ + bộ thủ (`sachFill`,
   khung xem to `sachView`, thẻ Cài đặt `sachSettings` trong app.js); máy giữ hình đã xem ở Cache Storage `sach-v1` (không "hanco-"),
   công tắc localStorage `hanco-sach-noluu`. Không thuộc `S`. Số trang in = vị trí (< 251) hoặc vị trí − 2. Thử ở máy không đụng
   tài khoản: `python .claude/make-sach-test.py` → `/.claude/sach-test.html?signedin` (Firebase giả).
@@ -115,8 +127,8 @@
   - Sửa nghĩa/âm → sửa file trong `tools/work/` rồi chạy `cd tools && python build.py && python build_app.py && python check_update.py`.
   - `build_app.py` còn khai: loại từ theo kỳ + câu ví dụ (`ltq`, bỏ câu mà chữ mang nghĩa khác: EXCL), đề thi thử (`EXAMS`),
     các kỳ thi (`TERMS`: tên, đề, bảng loại từ, bộ câu — kỳ mới PHẢI thêm). `check_update.py` = so id cũ / đối chiếu tài liệu (phải ĐẠT trước khi phát hành).
-  - `python tools/release.py` = kiểm tra (cú pháp, ảnh `han/`, `giai/` đủ mọi chữ + đã soạn giải thích, không có .pdf/.pack ngoài tools/, `sach.json` khớp khop.txt và không chứa hình) + đổi VERSION
-    trong sw.js + deploy hosting. `--check` = chỉ kiểm tra (không đổi sw.js, không deploy).
+  - `python tools/release.py` = kiểm tra (cú pháp, ảnh `han/`, `giai/` đủ mọi chữ + đã soạn giải thích, không có .pdf/.pack ngoài tools/, `sach.json` khớp khop.txt và không chứa hình) + sinh `han-dau.json`,
+    `goi-dau.json` (dấu net/ + giai/ + tổng byte — phải commit để bản GitHub Pages có) + đổi VERSION trong sw.js + deploy hosting. `--check` = chỉ kiểm tra (không đổi sw.js, không deploy).
 
 ## Luật dữ liệu người học — BẮT BUỘC
 - Trên hết: "LUẬT TỐI THƯỢNG" ở đầu file — cập nhật app không được đổi hay làm mất số liệu người học / bảng xếp hạng.

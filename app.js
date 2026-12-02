@@ -518,7 +518,7 @@
       if (fb.user !== u) return false;
       if (wipe && !ok && !confirm("Còn phần học chưa lên được tài khoản (có thể do mất mạng). Xóa khỏi máy thì phần đó sẽ MẤT. Vẫn đăng xuất và xóa?")) return false;
       if (!wipe && !catPut(u.uid, S, ok) && !ok) { toast("Bộ nhớ trình duyệt đầy, chưa cất được phần học chưa đồng bộ. Hãy kết nối mạng rồi đăng xuất lại."); return false; }
-      if (wipe) { lsDel(CAT + u.uid); if ((lsGet(FB_OK) || "").indexOf(u.uid + "|") === 0) lsDel(FB_OK); }
+      if (wipe) { lsDel(CAT + u.uid); if ((lsGet(FB_OK) || "").indexOf(u.uid + "|") === 0) lsDel(FB_OK); lsDel("hanco-xh-ban"); }
       // ngắt khỏi tài khoản TRƯỚC khi đổi tiến độ trên máy (không để bản khách/bản trống bị ghi lên tài khoản này)
       if (fb.unsub) { fb.unsub(); fb.unsub = null; }
       clearTimeout(fb.timer); fb.timer = null; fb.ref = null; fb.user = null; fb.dirty = false;
@@ -3345,6 +3345,19 @@
     box.innerHTML = h;
     return L;
   }
+  // BẢN XẾP HẠNG ĐÃ TẢI GẦN NHẤT (02/12/2026, dùng không cần mạng): HTML của bảng vừa vẽ, cất ở localStorage XH_BAN {u uid, s: {"mục|phụ": {t, h}}}
+  // → không tải được bảng (mất mạng) thì hiện lại để XEM. CHỈ là hình ảnh: không dùng vào tính toán, chốt cúp, giải đấu hay lần ghi nào.
+  var XH_BAN = "hanco-xh-ban";
+  function xhSnapSave(box, key) {
+    try {
+      var w = box.cloneNode(true), lw = w.querySelector("#xhlw"); if (lw) lw.parentNode.removeChild(lw);
+      $$("[data-av]", w).forEach(function (a) { if (/data:/.test(a.style.backgroundImage || "")) { a.style.backgroundImage = ""; a.classList.remove("img"); } });
+      var h = w.innerHTML, u = (fb.user && fb.user.uid) || ""; if (!u || h.length > 150000) return;
+      var o = jget(XH_BAN); if (o.u !== u || !o.s) o = { u: u, s: {} };
+      o.s[key] = { t: Date.now(), h: h }; lsSet(XH_BAN, JSON.stringify(o));
+    } catch (e) { }
+  }
+  function xhSnapGet(key) { var o = jget(XH_BAN), u = (fb.user && fb.user.uid) || (tkCache() || {}).uid || ""; return u && o.u === u && o.s && o.s[key] && o.s[key].h ? o.s[key] : null; }
   function xhKind(sec, sub) { return sec === "tat" ? (sub === "chuoi" ? "st" : sub === "huy" ? "bd" : "xp") : ({ thang: "m", quy: "q", nam: "y" }[sec] || "w"); }
   function vRank(v, args) {
     var sec = args[0] || "", sub = args[1] || "xp", ep = HC.epoch;
@@ -3398,6 +3411,11 @@
     function fail(e) {
       if (HC.epoch !== ep) return;
       var m = !bxhOk() ? "Bảng xếp hạng cần đăng nhập tài khoản và đồng bộ xong. Chờ một lát rồi bấm Tải lại." : BXH.err === "denied" || BXH.err === "none" ? "Bảng xếp hạng chưa sẵn sàng (quản trị viên chưa bật). Hồ sơ, huy hiệu và kỷ lục của bạn vẫn xem được ở \"Hồ sơ của tôi\"." : "Chưa tải được bảng xếp hạng (" + esc(tkErr(e)) + "). Kiểm tra mạng rồi bấm Tải lại.";
+      var sn = BXH.err !== "denied" && BXH.err !== "none" && xhSnapGet(sec + "|" + sub);
+      if (sn) { // không tải được bảng mới: hiện bảng đã tải lần trước (chỉ để xem)
+        box.innerHTML = '<div class="card"><p class="tkmsg">' + (navigator.onLine === false ? "Đang không có mạng." : "Chưa tải được bảng mới.") + " Đây là bảng đã tải lúc " + new Date(sn.t).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) + ' (chỉ để xem). Có mạng rồi bấm Tải lại.</p><p><a class="btn" href="#xh-toi">Hồ sơ của tôi</a></p></div><div class="xhcu">' + sn.h + "</div>";
+        avFill(box); return;
+      }
       box.innerHTML = '<div class="card"><p class="tkmsg">' + m + '</p><p><a class="btn" href="#xh-toi">Hồ sơ của tôi</a></p></div>';
     }
     function load(force) {
@@ -3405,8 +3423,8 @@
       box.innerHTML = '<p class="sub">Đang tải…</p>';
       bxhLoad(force).then(function (T) {
         if (!T) return fail();
-        if (sec !== "" && sec !== "tuan") { draw(T); bxhSend(false); bxhCupCheck(); return; }
-        return (force || !BXH.gd || BXH.gd.k !== weekStart(today()) || BXH.gd.old ? gdNow() : Promise.resolve(BXH.gd)).then(null, function () { return BXH.gd || { k: weekStart(today()), g: {}, G: {}, src: 0, first: 1 }; }).then(function (st) { if (HC.epoch !== ep) return; BXH.gd = st; toPool(st, BXH.d || T); draw(BXH.d || T); bxhSend(false); bxhCupCheck(); });
+        if (sec !== "" && sec !== "tuan") { draw(T); xhSnapSave(box, sec + "|" + sub); bxhSend(false); bxhCupCheck(); return; }
+        return (force || !BXH.gd || BXH.gd.k !== weekStart(today()) || BXH.gd.old ? gdNow() : Promise.resolve(BXH.gd)).then(null, function () { return BXH.gd || { k: weekStart(today()), g: {}, G: {}, src: 0, first: 1 }; }).then(function (st) { if (HC.epoch !== ep) return; BXH.gd = st; toPool(st, BXH.d || T); draw(BXH.d || T); xhSnapSave(box, sec + "|" + sub); bxhSend(false); bxhCupCheck(); });
       }, fail);
     }
     $("#xhre", v).onclick = function () { load(true); };
@@ -4743,6 +4761,7 @@
   try {
     document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") tbxScan(); });
     setInterval(tbxScan, 600e3);
+    setTimeout(function () { try { goiHint(); } catch (e) { } }, 15e3); // app đã cài, chưa tải trọn gói → gợi ý 1 lần (02/12/2026)
   } catch (e) { }
 
   // ---------- GÓP Ý CHO APP (người dùng yêu cầu 29/11/2026) ----------
@@ -5545,7 +5564,7 @@
       for (var j = 0; j < 4; j++) next();
     });
   }
-  function sachSettings(el) { // thẻ Cài đặt: tình trạng kho chung + hình trên máy. "Tải hết về máy này" CHỈ quản trị (người dùng chốt 27/11/2026: tiết kiệm hạn mức)
+  function sachSettings(el) { // thẻ Cài đặt: tình trạng kho chung + hình trên máy. "Tải hết về máy này": mọi thành viên (người dùng đồng ý 02/12/2026 để dùng không cần mạng; 27/11–02/12 chỉ quản trị)
     if (!el) return;
     var busy = false, cachesOk = !!window.caches;
     function draw() {
@@ -5554,14 +5573,14 @@
         '<div class="srow"><span class="k">Kho chung</span> <span id="sst-acc">' + (acc ? "đang kiểm tra…" : fb.on ? "cần đăng nhập" : "không dùng được trên trang này") + "</span></div>" +
         '<div class="srow"><span class="k">Trên máy này</span> <span id="sst-dev">' + (cachesOk ? "đang tính…" : "trình duyệt này không lưu hình được") + "</span></div>" +
         '<div class="row" style="margin-top:8px">' +
-        (acc ? (adm ? '<a class="btn" href="#qt-sach">Đưa hình lên (Quản trị)</a>' + (cachesOk ? '<button class="btn" id="sall"' + (noluu ? " disabled" : "") + ">Tải hết về máy này</button>" : "") : "") : fb.on ? '<button class="btn primary" id="sin">Đăng nhập</button>' : "") +
+        (acc ? (adm ? '<a class="btn" href="#qt-sach">Đưa hình lên (Quản trị)</a>' : "") + (cachesOk ? '<button class="btn" id="sall"' + (noluu ? " disabled" : "") + ">Tải hết về máy này</button>" : "") : fb.on ? '<button class="btn primary" id="sin">Đăng nhập</button>' : "") +
         (cachesOk ? '<button class="btn ghost" id="sdel">Xóa hình sách đã lưu</button>' : "") + "</div>" +
         '<div id="sconf"></div><div id="sprog" class="sprog" hidden><div class="bar"><i></i></div><span class="muted"></span></div>' +
         (cachesOk ? '<label class="row" style="margin-top:10px"><input type="checkbox" id="snl"' + (noluu ? " checked" : "") + "> Không lưu hình sách trên máy này (mỗi lần xem tải lại, cần mạng)</label>" : "") +
-        (adm && acc && cachesOk ? '<p class="sub" style="margin-top:8px">"Tải hết về máy này" (chỉ quản trị viên thấy) lấy khoảng 35 MB để xem khi không có mạng.</p>' : "");
+        (acc && cachesOk ? '<p class="sub" style="margin-top:8px">"Tải hết về máy này" lấy khoảng 35 MB để xem hình sách cả khi không có mạng (trang đã có trên máy không tải lại).</p>' : "");
       var b;
       if ((b = $("#sin", el))) b.onclick = HC.fbSignIn;
-      if ((b = $("#sall", el))) b.onclick = function () { if (!busy && isAdmin()) fetchAll(); };
+      if ((b = $("#sall", el))) b.onclick = function () { if (!busy) fetchAll(); };
       if ((b = $("#sdel", el))) b.onclick = function () {
         if (busy) return;
         $("#sconf", el).innerHTML = '<div class="row" style="margin-top:8px"><span>Xóa hết hình sách đã lưu trên máy này? (Kho chung vẫn còn.)</span><button class="btn sm bad" id="sdy">Xóa</button><button class="btn sm" id="sdn">Thôi</button></div>';
@@ -5627,7 +5646,7 @@
         "<div><small>Trang đã có</small><b>" + fmt(nPub) + " / " + fmt(tot) + "</b><small>" + (miss ? "còn thiếu " + fmt(miss) + " trang" : "đủ") + "</small></div>" +
         "<div><small>Dung lượng</small><b>" + fmtB(szOf(pub)) + "</b><small>trên Firestore</small></div>" +
         "<div><small>Cập nhật</small><b>" + (QT.sachPub && QT.sachPub.upd ? dateY(dayOfMs(QT.sachPub.upd)) : "—") + "</b><small>lần đưa lên gần nhất</small></div></div>" +
-        '<p class="sub" style="margin-top:8px">Mọi thành viên đang hoạt động xem được hình trong khung chi tiết chữ / bộ thủ; chỉ bạn đưa lên được. Mỗi trang thành viên mở lần đầu trên một máy tốn 2 lượt đọc và ~77 KB tải ra (trang đã xem được giữ lại trên máy). "Tải hết về máy này" chỉ quản trị viên có.</p>' +
+        '<p class="sub" style="margin-top:8px">Mọi thành viên đang hoạt động xem được hình trong khung chi tiết chữ / bộ thủ; chỉ bạn đưa lên được. Mỗi trang thành viên mở lần đầu trên một máy tốn 2 lượt đọc và ~77 KB tải ra (trang đã xem được giữ lại trên máy). Thành viên bấm "Tải hết về máy này" (Cài đặt → Hình trang sách) để xem khi không có mạng: mỗi máy 1 lần ~35 MB + 2 lượt đọc mỗi trang.</p>' +
         '<div class="row" style="margin-top:8px"><button class="btn primary" id="qsup"' + (busy ? " disabled" : "") + '>Đưa hình sách lên kho chung</button><input type="file" id="qsupf" accept=".pack,application/json" hidden></div>' +
         '<div id="qsprog" class="sprog" hidden><div class="bar"><i></i></div><span class="muted"></span></div>' +
         '<p class="sub" style="margin-top:8px">Chọn file <code>tools/work/sach/sach.pack</code> (từ máy tính có file này). Chỉ trang mới hoặc trang đã đổi được ghi; dừng giữa chừng thì bấm lại và chọn file để đưa tiếp. Sau khi chạy lại <code>sach_pack.py</code> có trang mới → đưa lại ở đây.</p></div>';
@@ -7543,6 +7562,196 @@
   }
 
   // ---------- SETTINGS ----------
+  // ---------- CÀI APP + DÙNG KHÔNG CẦN MẠNG (người dùng yêu cầu 02/12/2026) ----------
+  // App cài được lên điện thoại (manifest.webmanifest + sw.js). "Tải toàn bộ để dùng không cần mạng" (Cài đặt → #caidat-mang) đưa vào
+  // đệm của máy: ảnh chữ han/ (chỉ máy KHÔNG có MS Song) → đệm "hanchu-v1", hoạt hình nét net/ + giải thích giai/ → "goi-v1", ảnh đại diện
+  // mặc định → "anhmd-v1" (các đệm không bắt đầu "hanco-" → giữ qua các lần phát hành; sw.js so han-dau.json / goi-dau.json, chỉ tải lại
+  // tệp đã đổi). Mỗi tệp tải từ bản GitHub Pages khi dấu ở đó KHỚP dấu Firebase (đỡ hạn mức tải ra 360 MB/ngày của Hosting), không thì
+  // từ Firebase. Mã app + dữ liệu bài học đã ở đệm VERSION từ lúc cài. Không thuộc S, không đọc / ghi Firestore.
+  var GOI_C = "goi-v1", GOI_HAN = "hanchu-v1", GOI_AMD = "anhmd-v1", GOI_GH = "https://thuhd97bhp.github.io/hanco-tuhoc/";
+  var GOI = { job: null, k: 0, n: 0, fail: 0, msg: "", done: 0, inst: null };
+  function goiAbs(p) { return new URL(p, document.baseURI || location.href).href; } // cùng gốc với fetch(p) tương đối
+  function goiOn() { return !!(window.caches && window.fetch && "serviceWorker" in navigator); }
+  function goiStandalone() { try { return !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; } catch (e) { return false; } }
+  function goiJSON(u) { return fetch(u, { cache: "no-store", credentials: "omit" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); }
+  function goiGhSame() { return goiAbs("./").indexOf(GOI_GH) === 0; } // app đang chạy chính trên GitHub Pages
+  // danh sách dấu: fresh = tải mới (no-store); không thì bản sw.js đã lưu trong đệm, chưa có mới tải
+  function goiList(cache, file, fresh) {
+    var key = goiAbs(file);
+    var net = function () { return goiJSON(file); };
+    if (fresh) return net();
+    return caches.open(cache).then(function (c) { return c.match(key); }).then(function (r) { return r ? r.json() : net(); }).then(null, net);
+  }
+  // như dauCheck trong sw.js: xóa mục đã đổi so với danh sách đã lưu, rồi lưu danh sách mới
+  function goiDauSync(cache, file, nw, keyOf) {
+    var key = goiAbs(file);
+    return caches.open(cache).then(function (c) {
+      return c.match(key).then(function (o) { return o ? o.json() : null; }).then(null, function () { return null; }).then(function (old) {
+        return c.keys().then(function (reqs) {
+          return Promise.all(reqs.filter(function (q) { return keyOf(new URL(q.url).pathname, nw, old); }).map(function (q) { return c.delete(q); }));
+        }).then(function () { return c.put(key, new Response(JSON.stringify(nw), { headers: { "Content-Type": "application/json" } })); });
+      });
+    });
+  }
+  function goiHanKey(path, nw, old) { var m = /\/han\/([0-9a-f]+)\.webp$/.exec(path); return !!(m && (!old || !nw[m[1]] || old[m[1]] !== nw[m[1]])); }
+  function goiGoiKey(path, nw, old) {
+    var m = /\/(net|giai)\/([0-9a-f]+)\.json$/.exec(path); if (!m) return false;
+    var f = m[1] === "net" ? "n" : "g", a = nw[f] || {}, b = old && old[f] || {};
+    return !old || !a[m[2]] || b[m[2]] !== a[m[2]];
+  }
+  // danh sách việc: [{c đệm, p đường dẫn, t loại, g nhóm, gh dùng GitHub được}]
+  function goiTasks(han, goi, ghHan, ghGoi) {
+    var L = [], needHan = !localSong(), ext = avmExt(), i;
+    if (needHan) Object.keys(han).forEach(function (k) { L.push({ c: GOI_HAN, p: "han/" + k + ".webp", t: "image/webp", g: "han", gh: !!(ghHan && ghHan[k] === han[k]) }); });
+    Object.keys(goi.n || {}).forEach(function (k) { L.push({ c: GOI_C, p: "net/" + k + ".json", t: "application/json", g: "net", gh: !!(ghGoi && ghGoi.n && ghGoi.n[k] === goi.n[k]) }); });
+    Object.keys(goi.g || {}).forEach(function (k) { L.push({ c: GOI_C, p: "giai/" + k + ".json", t: "application/json", g: "giai", gh: !!(ghGoi && ghGoi.g && ghGoi.g[k] === goi.g[k]) }); });
+    for (i = 0; i < AVM_N; i++) L.push({ c: GOI_AMD, p: "anh-mac-dinh/" + pad3(i) + "." + ext, t: ext === "webp" ? "image/webp" : "image/jpeg", g: ext === "webp" ? "aw" : "aj", gh: true }); // hình cố định, không vẽ lại
+    return L;
+  }
+  function goiHave() { // {địa chỉ: 1} các tệp đang có trong 3 đệm
+    var o = {};
+    return Promise.all([GOI_HAN, GOI_C, GOI_AMD].map(function (n) { return caches.open(n).then(function (c) { return c.keys(); }).then(function (rs) { rs.forEach(function (q) { var u = new URL(q.url); o[u.origin + u.pathname] = 1; }); }, function () { }); })).then(function () { return o; });
+  }
+  // tình trạng trên máy (không tải gì nếu sw.js đã lưu danh sách): {n tổng tệp, k đã có, left byte còn thiếu (ước tính), all byte cả gói}
+  function goiStat() {
+    if (!goiOn()) return Promise.reject(new Error("nocache"));
+    return Promise.all([goiList(GOI_HAN, "han-dau.json"), goiList(GOI_C, "goi-dau.json"), goiHave()]).then(function (r) {
+      var L = goiTasks(r[0], r[1]), have = r[2], b = r[1].b || {}, cnt = {}, miss = {}, k = 0, all = 0, left = 0;
+      L.forEach(function (x) { cnt[x.g] = (cnt[x.g] || 0) + 1; if (have[goiAbs(x.p)]) k++; else miss[x.g] = (miss[x.g] || 0) + 1; });
+      Object.keys(cnt).forEach(function (g) { var tot = +b[g] || 0; all += tot; left += tot * (miss[g] || 0) / cnt[g]; });
+      return { n: L.length, k: k, left: left, all: all };
+    });
+  }
+  function goiPersist() { try { if (navigator.storage && navigator.storage.persist) return navigator.storage.persist().then(null, function () { return false; }); } catch (e) { } return Promise.resolve(false); }
+  function goiOne(x) { // tải 1 tệp (GitHub Pages trước nếu dấu khớp, lỗi thì Firebase) rồi cất vào đệm
+    var abs = goiAbs(x.p);
+    function fb() { return fetch(x.p, { cache: "no-cache", credentials: "same-origin" }); }
+    var get = x.gh && !goiGhSame() ? fetch(GOI_GH + x.p, { mode: "cors", credentials: "omit" }).then(function (r) { return r.ok ? r : fb(); }, fb) : fb();
+    return get.then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.blob();
+    }).then(function (bl) {
+      return caches.open(x.c).then(function (c) { return c.put(abs, new Response(bl, { headers: { "Content-Type": x.t } })); });
+    });
+  }
+  function goiRun(prog) {
+    if (GOI.job) return GOI.job;
+    GOI.k = 0; GOI.n = 0; GOI.fail = 0; GOI.done = 0; GOI.msg = "Đang kiểm tra…"; prog();
+    var full = false, same = goiGhSame();
+    GOI.job = goiPersist().then(function () {
+      return Promise.all([goiJSON("han-dau.json"), goiJSON("goi-dau.json"),
+        same ? null : goiJSON(GOI_GH + "han-dau.json").then(null, function () { return null; }),
+        same ? null : goiJSON(GOI_GH + "goi-dau.json").then(null, function () { return null; })]);
+    }).then(function (r) {
+      var han = r[0], goi = r[1];
+      // bỏ tệp cũ đã đổi trong đệm (như sw.js lúc phát hành) trước khi đếm phần còn thiếu
+      return Promise.all([goiDauSync(GOI_HAN, "han-dau.json", han, goiHanKey), goiDauSync(GOI_C, "goi-dau.json", goi, goiGoiKey)]).then(goiHave).then(function (have) {
+        var todo = goiTasks(han, goi, r[2], r[3]).filter(function (x) { return !have[goiAbs(x.p)]; });
+        GOI.n = todo.length;
+        if (!todo.length) { full = true; return; }
+        GOI.msg = ""; prog();
+        var i = 0, stop = null;
+        return new Promise(function (res) {
+          var run = 0;
+          function next() {
+            if ((stop || i >= todo.length) && !run) return res();
+            if (stop || i >= todo.length) return;
+            var x = todo[i++]; run++;
+            goiOne(x).then(function () { GOI.k++; }, function (e) {
+              GOI.fail++;
+              if (e && (e.name === "QuotaExceededError" || /quota/i.test(e.message || ""))) stop = "quota";
+              else if (navigator.onLine === false) stop = "offline";
+            }).then(function () { run--; prog(); next(); });
+          }
+          for (var j = 0; j < 12; j++) next(); // 12 tệp song song (HTTP/2)
+        }).then(function () {
+          if (stop === "quota") GOI.msg = "Máy hết chỗ trống nên dừng lại. Hãy giải phóng bộ nhớ máy rồi bấm tải tiếp.";
+          else if (stop === "offline") GOI.msg = "Mất mạng nên dừng lại. Có mạng rồi bấm tải tiếp (phần đã tải vẫn giữ).";
+          else if (GOI.fail) GOI.msg = "Còn " + GOI.fail + " tệp chưa tải được. Bấm tải tiếp để thử lại.";
+          else full = true;
+        });
+      });
+    }).then(function () {
+      if (full) GOI.msg = "";
+    }, function (e) {
+      GOI.msg = navigator.onLine === false ? "Đang không có mạng. Có mạng rồi bấm tải." : "Chưa tải được (" + ((e && e.message) || "lỗi") + "). Thử lại sau.";
+    }).then(function () { GOI.job = null; GOI.done = 1; prog(); });
+    return GOI.job;
+  }
+  function goiRedraw() { $$("[data-goi-card]").forEach(function (el) { if (el.__goiDraw) el.__goiDraw(); }); }
+  // nút "Cài app": Chrome báo cài được (beforeinstallprompt) → giữ lại, bấm nút mới hỏi
+  try {
+    window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); GOI.inst = e; goiRedraw(); });
+    window.addEventListener("appinstalled", function () { GOI.inst = null; toast("Đã cài app lên máy. Mở bằng biểu tượng Hán cổ ngoài màn hình chính."); goiRedraw(); });
+  } catch (e) { }
+  function goiCard(el) {
+    if (!el) return;
+    el.setAttribute("data-goi-card", "1");
+    var conf = false;
+    function draw() {
+      if (!el.isConnected) return;
+      var sa = goiStandalone(), ok = goiOn(), busy = !!GOI.job;
+      var inst = sa ? '<p class="sub">✓ Bạn đang dùng app đã cài trên máy này.</p>'
+        : GOI.inst ? '<div class="row"><button class="btn primary" type="button" id="goi-inst">Cài app lên máy này</button></div>'
+          : '<p class="sub"><b>Điện thoại / máy tính bảng Android:</b> mở trang này bằng Chrome → bấm ⋮ (góc trên bên phải) → <b>“Cài đặt ứng dụng”</b> hoặc <b>“Thêm vào màn hình chính”</b>. ' +
+            '<b>iPhone / iPad:</b> mở bằng Safari → nút Chia sẻ → <b>“Thêm vào MH chính”</b>. <b>Máy tính:</b> Chrome / Edge → biểu tượng cài đặt ở cuối ô địa chỉ.</p>';
+      el.innerHTML = '<h2>Cài app &amp; dùng không cần mạng</h2>' +
+        '<p class="sub">Cài app để mở nhanh bằng biểu tượng ngoài màn hình chính, toàn màn hình như ứng dụng thật.</p>' + inst +
+        '<h3>Dùng khi không có mạng</h3>' +
+        (ok ? '<div class="srow"><span class="k">Trên máy này</span> <span id="goi-st">đang tính…</span></div>' +
+          '<div class="row" style="margin-top:8px"><button class="btn primary" type="button" id="goi-run"' + (busy ? " disabled" : "") + '>Tải toàn bộ để dùng không cần mạng</button><button class="btn ghost" type="button" id="goi-del"' + (busy ? " disabled" : "") + ">Xóa bản tải khỏi máy</button></div>" +
+          '<div id="goi-conf"></div><div id="goi-prog" class="sprog" hidden><div class="bar"><i></i></div><span class="muted"></span></div>'
+          : '<p class="sub">Trình duyệt này không lưu được bài học để dùng ngoại tuyến. Hãy dùng Chrome bản mới.</p>') +
+        '<p class="sub" style="margin-top:10px">Tải xong thì học mới, ôn tập, tập viết, câu, loại từ, trò chơi, thi thử, tra cứu (hoạt hình viết chữ, giải thích, ảnh chữ) đều dùng được khi không có mạng. ' +
+        'Hình trang sách tải riêng ở thẻ <a href="#caidat-sach">Hình trang sách</a>.</p>' +
+        '<p class="sub"><b>Tiến độ:</b> học lúc không có mạng vẫn được lưu trên máy; có mạng lại app tự đồng bộ lên tài khoản, gộp với phần học trên máy khác (không mất mục nào). ' +
+        'Cần mạng: đăng nhập lần đầu, bảng xếp hạng mới nhất, cách nhớ của người khác, gửi góp ý (góp ý viết lúc không có mạng tự gửi khi có mạng lại).</p>';
+      var b;
+      if ((b = $("#goi-inst", el))) b.onclick = function () {
+        var p = GOI.inst; if (!p) return draw();
+        GOI.inst = null;
+        try { p.prompt(); (p.userChoice || Promise.resolve()).then(function () { draw(); }, function () { draw(); }); } catch (e) { draw(); }
+      };
+      if ((b = $("#goi-run", el))) b.onclick = function () {
+        if (navigator.onLine === false) return toast("Đang không có mạng. Có mạng rồi bấm tải.");
+        goiRun(prog).then(function () { if (!GOI.msg) toast("Đã tải xong: máy này dùng được app khi không có mạng"); });
+      };
+      if ((b = $("#goi-del", el))) b.onclick = function () {
+        if (GOI.job) return;
+        conf = true;
+        $("#goi-conf", el).innerHTML = '<div class="row" style="margin-top:8px"><span>Xóa ảnh chữ, hoạt hình viết chữ, giải thích đã lưu trên máy này? Tiến độ học KHÔNG bị xóa; khi có mạng app tải lại phần cần dùng.</span><button class="btn sm bad" type="button" id="goi-dy">Xóa</button><button class="btn sm" type="button" id="goi-dn">Thôi</button></div>';
+        $("#goi-dy", el).onclick = function () { Promise.all([caches.delete(GOI_C), caches.delete(GOI_HAN)]).then(function () { toast("Đã xóa bản tải trên máy này"); conf = false; GOI.done = 0; draw(); }, function () { toast("Chưa xóa được"); }); };
+        $("#goi-dn", el).onclick = function () { conf = false; $("#goi-conf", el).innerHTML = ""; };
+      };
+      if (busy || GOI.done) prog(); else stat();
+    }
+    function stat() {
+      var s = $("#goi-st", el); if (!s) return;
+      goiStat().then(function (r) {
+        if (!s.isConnected) return;
+        s.textContent = r.k >= r.n ? "đã đủ " + fmt(r.n) + " tệp (" + fmtMB(r.all) + ") — dùng được khi không có mạng ✓" : "có " + fmt(r.k) + "/" + fmt(r.n) + " tệp · còn khoảng " + fmtMB(r.left) + " cần tải";
+        var rb = $("#goi-run", el); if (rb && !GOI.job) rb.textContent = r.k >= r.n ? "Kiểm tra bản mới" : r.k ? "Tải phần còn thiếu (khoảng " + fmtMB(r.left) + ")" : "Tải toàn bộ để dùng không cần mạng (khoảng " + fmtMB(r.left) + ")";
+      }, function () { if (s.isConnected) s.textContent = navigator.onLine === false ? "chưa tính được (đang không có mạng, máy chưa có danh sách tệp)" : "chưa tính được"; });
+    }
+    function prog() {
+      var p = $("#goi-prog", el); if (!p || !el.isConnected) return;
+      p.hidden = false;
+      var pc = GOI.n ? Math.round(GOI.k * 100 / GOI.n) : GOI.job ? 0 : 100;
+      p.querySelector("i").style.width = pc + "%";
+      p.querySelector("span").textContent = GOI.job ? (GOI.msg || "Đang tải " + fmt(GOI.k) + "/" + fmt(GOI.n) + " tệp… (vẫn dùng app bình thường được, đừng đóng app)") : GOI.msg || (GOI.n ? "Xong: đã tải " + fmt(GOI.k) + " tệp." : "Máy này đã có đủ, không cần tải thêm.");
+      var rb = $("#goi-run", el), db = $("#goi-del", el);
+      if (rb) rb.disabled = !!GOI.job;
+      if (db) db.disabled = !!GOI.job;
+      if (!GOI.job) stat();
+    }
+    el.__goiDraw = function () { if (!conf) draw(); };
+    draw();
+  }
+  // app đã cài mà máy chưa tải trọn gói → 1 thông báo gợi ý (mỗi máy / tài khoản 1 lần; không đọc Firestore)
+  function goiHint() {
+    if (!goiStandalone() || !goiOn()) return;
+    goiStat().then(function (r) { if (r.k < r.n) tbxAdd("goi-goiy", "tt", "Tải toàn bộ bài học về máy để dùng app cả khi không có mạng (Cài đặt → Cài app & dùng không cần mạng).", "#caidat-mang"); }, function () { });
+  }
   function vSettings(v, args) {
     var sync = remote.status === "synced" ? "Tiến độ đang được lưu vào tài khoản Claude của bạn, nên mở app trên máy tính hay điện thoại (cùng tài khoản) đều thấy cùng tiến độ." : remote.status === "error" ? "Chưa lưu được lên tài khoản lúc này; tiến độ vẫn được giữ trên trình duyệt này và sẽ thử lưu lại." : "Tiến độ đang lưu trên trình duyệt này. Hãy sao lưu thường xuyên bằng mã bên dưới.";
     var last = Object.keys(S.log).map(Number).sort(function (a, b) { return b - a; }).slice(0, 14);
@@ -7564,6 +7773,12 @@
       $$('[name="vmode"]', v).forEach(function (r) { r.onchange = function () { vietSet(this.value); toast(this.value === "tt" ? "Đã chọn viết trực tiếp trên màn hình (cho máy này)" : "Đã chọn viết gián tiếp — ra giấy (cho máy này)"); }; });
     }
     if (args && args[0] === "viet") HC.later(function () { var el = $("#viet-set", v); if (el) el.scrollIntoView(); }, 0);
+    if (cg) { // cài app + dùng không cần mạng (02/12/2026) — ngay sau "Cách tập viết"
+      var vs = $("#viet-set", v);
+      if (vs) vs.insertAdjacentHTML("afterend", '<div class="card" id="mang-set"></div>'); else cg.insertAdjacentHTML("afterbegin", '<div class="card" id="mang-set"></div>');
+      goiCard($("#mang-set", v));
+    }
+    if (args && args[0] === "mang") HC.later(function () { var el = $("#mang-set", v); if (el) el.scrollIntoView(); }, 0);
     if (cg) { cg.insertAdjacentHTML("beforeend", '<div class="card" id="gopy-set"></div>'); gopyCard($("#gopy-set", v)); } // góp ý cho app (29/11/2026)
     if (args && args[0] === "gopy") HC.later(function () { var el = $("#gopy-set", v); if (el) el.scrollIntoView(); }, 0);
     var redraw = bindSched($("#lich", v));
@@ -7645,7 +7860,9 @@
     initRemote();
     fbInit();
     setTimeout(tbxScan, 1500); // thông báo: việc cần làm hôm nay, ngày thi…
-    if ("serviceWorker" in navigator && location.protocol === "https:" && !(window.claude && typeof window.claude.use === "function")) {
+    // ?sw=1 chỉ ở máy (localhost / 127.0.0.1): bật service worker để thử chạy không cần mạng (02/12/2026)
+    var swDev = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]sw=1/.test(location.search);
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || swDev) && !(window.claude && typeof window.claude.use === "function")) {
       navigator.serviceWorker.register("sw.js").catch(function () { });
     }
   }
