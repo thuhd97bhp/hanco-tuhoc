@@ -7962,24 +7962,65 @@
       navigator.serviceWorker.register("sw.js").then(swReg, function () { });
     }
   }
-  // ---------- DẢI "Đã có bản mới · Tải lại" (người dùng yêu cầu 02/12/2026) ----------
-  // sw.js mới (skipWaiting + clients.claim) nhận quyền → trang đang chạy vẫn là mã cũ → hiện dải nhỏ trên đầu màn (nằm trong dòng chảy
-  // trang nên không che thanh mục / nút), CHỈ tải lại khi người học bấm. Lần đầu cài service worker (trang chưa có controller) không hiện.
-  // App mở lâu không tải lại (bản cài trên máy tính bảng): mỗi lần hiện lại màn hình hỏi sw.js mới ≤ 1 lần/giờ. Không thuộc S.
+  // ---------- THẺ "Đã có bản cập nhật mới" kiểu App Cửu Vĩ (người dùng yêu cầu 02/12/2026; trước đó là dải "Tải lại" trên đầu màn) ----------
+  // sw.js mới (skipWaiting + clients.claim) nhận quyền → trang đang chạy vẫn là mã cũ → hiện THẺ NỔI góc dưới bên trái (cạnh thanh mục dọc,
+  // tự nâng lên trên thanh nút dính đáy .acts) với nút "Cập nhật": lưu + đồng bộ phần dở rồi tải bản mới ngay. "Để sau" chỉ thu thẻ thành nút
+  // tròn nhỏ "Cập nhật" — KHÔNG có cách nào gỡ hẳn: thẻ chỉ mất khi đã cập nhật (trang mới không còn bản mới để báo). Lần đầu cài service
+  // worker (trang chưa có controller) không hiện. App mở lâu không tải lại (bản cài): hiện lại màn hình → hỏi sw.js mới ≤ 1 lần/giờ.
+  // Thẻ không phải khung (navLayers không tính) → nút Quay lại vẫn như cũ. Không thuộc S.
   var swHad = false, swShown = false, swChk = 0;
+  function swLift(b) { // không che nút: thẻ nhảy lên trên hàng nút (.acts) / ô chọn đáp án (.choices, .grades) nó sắp che; không đủ chỗ → tự thu thành nút nhỏ (lớp "auto")
+    if (!b.isConnected) return;
+    var H = window.innerHeight, base = 14, L = b.getBoundingClientRect().left;
+    function need(h, w) { // khoảng phải nâng (px tính từ đáy) để thẻ cao h, rộng w không đè nút nào trong .acts
+      var lift = 0, R = [];
+      $$("main .acts, main .choices, main .grades").forEach(function (a) {
+        $$("button, a.btn, .btn, .choice", a).forEach(function (x) {
+          var r = x.getBoundingClientRect(); if (!r.width || !r.height || r.right < L || r.left > L + w || r.top > H || r.bottom < 0) return;
+          R.push(r);
+        });
+      });
+      for (var k = 0, moved = true; moved && k < 12; k++) { // né hàng này lại chạm hàng trên → né tiếp tới chỗ trống
+        moved = false;
+        R.forEach(function (r) {
+          if (r.top < H - base - lift && r.bottom > H - base - lift - h) { lift = H - r.top + 8 - base; moved = true; }
+        });
+      }
+      return lift;
+    }
+    var box = $(".swc-box", b), mini = $(".swc-mini", b), auto = false, lift;
+    if (!b.classList.contains("min")) {
+      var bh = box.offsetHeight || 120, bw = box.offsetWidth || 340;
+      if (b.classList.contains("auto")) { bh = 120; bw = Math.min(360, window.innerWidth - 24); } // đang thu tạm: đo theo cỡ thẻ đầy đủ
+      lift = need(bh, bw);
+      if (H - base - lift - bh < H * 0.35) auto = true;
+    }
+    if (auto || b.classList.contains("min")) { var mh = mini.offsetHeight || 44; lift = Math.max(0, Math.min(need(mh, mini.offsetWidth || 120), H - base - mh - 64)); } // không bao giờ ra khỏi màn hình
+    b.classList.toggle("auto", auto);
+    var v = lift ? "calc(" + Math.round(base + lift) + "px + env(safe-area-inset-bottom, 0px))" : "";
+    if (b.style.bottom !== v) b.style.bottom = v;
+  }
   function swNew() {
     if (swShown) return; swShown = true;
-    var b = document.createElement("div"); b.className = "wrap swnew"; b.id = "swnew"; b.setAttribute("role", "status");
-    b.innerHTML = '<span class="swn-t"><b>Đã có bản mới của app.</b> Tải lại để dùng bản mới (bài đang học được giữ nguyên).</span><button type="button" class="btn sm primary" data-swre>Tải lại</button><button type="button" class="btn sm ghost" data-swx aria-label="Để sau">✕</button>';
-    var v = $("#view"); if (v && v.parentNode) v.parentNode.insertBefore(b, v); else document.body.appendChild(b);
+    var b = document.createElement("div"); b.className = "swcard"; b.id = "swnew"; b.setAttribute("role", "status");
+    b.innerHTML = '<div class="swc-box"><span class="swc-ic" aria-hidden="true">↻</span><div class="swc-m"><b>Đã có bản cập nhật mới</b><span class="swc-t">Bấm Cập nhật để dùng bản mới nhất của app. Bài đang học được giữ nguyên.</span>' +
+      '<div class="row swc-b"><button type="button" class="btn sm primary" data-swre>Cập nhật</button><button type="button" class="btn sm ghost" data-swmin>Để sau</button></div></div></div>' +
+      '<button type="button" class="swc-mini" data-swre aria-label="Đã có bản cập nhật mới — bấm để cập nhật"><span aria-hidden="true">↻</span> Cập nhật</button>';
+    document.body.appendChild(b);
+    var busy = false;
     b.addEventListener("click", function (e) {
-      if (e.target.closest("[data-swx]")) { b.remove(); return; }
-      if (!e.target.closest("[data-swre]")) return;
-      e.target.closest("[data-swre]").disabled = true;
-      var go = function () { try { location.reload(); } catch (x) { } };
+      if (e.target.closest("[data-swmin]")) { b.classList.add("min"); return; }
+      var x = e.target.closest("[data-swre]"); if (!x || busy) return;
+      busy = true; b.classList.remove("min"); b.classList.add("busy");
+      $$("[data-swre]", b).forEach(function (y) { y.disabled = true; });
+      var m = $(".swc-box [data-swre]", b); if (m) m.textContent = "Đang cập nhật…";
+      var go = function () { try { location.reload(); } catch (z) { } };
       if (fb.ref && fb.dirty) { var t = setTimeout(go, 4000); fbSync().then(function () { clearTimeout(t); go(); }, function () { clearTimeout(t); go(); }); } // đồng bộ phần còn dở trước
-      else { try { save(); } catch (x) { } go(); }
+      else { try { save(); } catch (z) { } go(); }
     });
+    swLift(b);
+    var tick = setInterval(function () { if (!b.isConnected) { clearInterval(tick); return; } swLift(b); }, 500), raf = 0;
+    window.addEventListener("scroll", function () { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; swLift(b); }); }, { passive: true });
   }
   HC.swNew = swNew; // để thử
   function swWatch() {

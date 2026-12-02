@@ -55,9 +55,11 @@
   → về màn trước (`NAV.stk`, màn trùng thì cắt, Hôm nay ở đáy), ở Hôm nay → thoát app. Đóng khung bằng tay ở Hôm nay → `history.back()` có cờ
   `NAV.skip`. `navSync` (gọi sau `HC.go`, MutationObserver body + `#layer`) giữ đúng bất biến đó; `HC.go` vẫn replaceState (giữ state) rồi
   navSync. MỌI chỗ đổi màn phải qua `HC.go` / link `#…` (KHÔNG gán `location.hash`); replaceState khác phải giữ `history.state`. Bài dở vẫn nhớ
-  (bdPut lúc học). `HC.nav()` = trạng thái để thử. (2) DẢI "Đã có bản mới · Tải lại" (`swNew`, `#swnew`, trong dòng chảy trang trên `#view`):
-  controllerchange khi trang đã có controller / updatefound→installed; CHỈ tải lại khi người học bấm (đồng bộ phần dở trước); hiện lại màn hình
-  → `reg.update()` ≤ 1 lần/giờ. `?standalone=1` (chỉ localhost) = giả lập bản cài cho `goiStandalone()` (`HC.standalone`). (3) CSS: chặn bôi đen
+  (bdPut lúc học). `HC.nav()` = trạng thái để thử. (2) THẺ "Đã có bản cập nhật mới" KIỂU APP CỬU VĨ (người dùng yêu cầu
+  02/12/2026, thay dải "Tải lại" cũ; `swNew`, `.swcard#swnew` nổi góc dưới bên trái cạnh thanh mục dọc): controllerchange khi trang đã có controller /
+  updatefound→installed; nút "Cập nhật" = đồng bộ phần dở rồi tải bản mới; "Để sau" chỉ thu thành nút tròn "Cập nhật" — KHÔNG gỡ hẳn được, thẻ chỉ mất
+  khi đã cập nhật. `swLift`: thẻ tự né nút trong `.acts`/`.choices`/`.grades` (thiếu chỗ → tự thu nhỏ, lớp `auto`); kiểm `.claude/swcard-check.js`
+  (`await swScan()`, 12 khung). Thẻ không phải khung (nút Quay lại không đóng nó). Hiện lại màn hình → `reg.update()` ≤ 1 lần/giờ. `?standalone=1` (chỉ localhost) = giả lập bản cài cho `goiStandalone()` (`HC.standalone`). (3) CSS: chặn bôi đen
   + menu nhấn giữ trên nút / thẻ / thanh mục / ô viết / ảnh (chữ nội dung, ô gõ, `.giai .gv`, `.note .nt`, `.fc .sent` vẫn bôi đen được);
   `theme-color` sáng #ffffff / tối #18202a (meta media); thanh dọc không cộng lề tai thỏ 2 lần (`.wrap:not(.tb)`). Manifest `shortcuts`: Ôn tập
   `#on`, Tập viết `#viet`, Tra cứu `#tra` (nhấn giữ biểu tượng app). Không thuộc `S`, không đọc / ghi Firestore.

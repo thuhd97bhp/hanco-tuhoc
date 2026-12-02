@@ -1268,14 +1268,26 @@ html.gate .topbar { display: none; }
 /* BẢN CÀI (người dùng yêu cầu 02/12/2026): chạm giữ nút / thẻ / thanh mục / ô viết không bôi đen chữ, không bật menu "Sao chép / Lưu ảnh"
    (máy tính bảng, điện thoại). Chữ nội dung (câu, ghi chú, giải thích, nghĩa ở khung chi tiết…) vẫn bôi đen được; ô gõ luôn bôi đen được. */
 .btn, button, .topbar, nav.menu, .pop, .avmenu, .acts, .fc, .gcard, .task, .tile, .choice, .chip, .pill, .memo, .slots, .lttile, .radgrid,
-.lttabs, .tabs1, .tabs2, .qtnav, .kschoice, .vopt, .drop, .ani, .gds, .lvup, .xpfly, .xpbadge, .toast, .swnew,
+.lttabs, .tabs1, .tabs2, .qtnav, .kschoice, .vopt, .drop, .ani, .gds, .lvup, .xpfly, .xpbadge, .toast, .swcard,
 canvas.pad, .padwrap, .wpadc, .songimg, .av, .avtop, .tbxbtn { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .fc .sent, .fc .note, .fc .giai, .note .nt, .giai .gv, input, textarea, select, [contenteditable], [contenteditable] * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 img { -webkit-touch-callout: none; }
 .sview .sbody img { -webkit-touch-callout: default; }
-/* dải "Đã có bản mới · Tải lại" (swNew trong app.js): nằm trong dòng chảy trang, trên #view → không che thanh mục / nút */
-.swnew { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; margin-bottom: -2px; }
-.swnew .swn-t { flex: 1 1 240px; min-width: 0; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--ink); font-size: 0.9rem; line-height: 1.35; }
+/* thẻ "Đã có bản cập nhật mới" kiểu App Cửu Vĩ (swNew trong app.js): nổi góc dưới bên trái, cạnh thanh mục dọc (--side), JS nâng lên trên .acts;
+   .min = thu thành nút tròn "Cập nhật" (không gỡ hẳn được). Dưới khung (modal 50), trên thanh mục (20). */
+.swcard { position: fixed; left: calc(var(--side, 0px) + max(12px, env(safe-area-inset-left, 0px))); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 45; max-width: min(360px, calc(100vw - var(--side, 0px) - 24px)); animation: swin 0.35s ease-out; }
+@keyframes swin { from { opacity: 0; transform: translateY(18px) scale(0.96); } to { opacity: 1; transform: none; } }
+.swc-box { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent-soft) 92%, var(--surface)); color: var(--ink); box-shadow: 0 10px 28px rgba(20, 40, 70, 0.22); }
+.swc-ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 1.15rem; font-weight: 700; }
+.swc-m { min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.92rem; line-height: 1.35; }
+.swc-t { color: var(--muted); font-size: 0.84rem; }
+.swc-b { margin-top: 8px; gap: 8px; }
+.swc-mini { display: none; align-items: center; gap: 6px; min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 0.92rem; box-shadow: 0 6px 18px rgba(20, 40, 70, 0.3); cursor: pointer; }
+.swcard.min .swc-box, .swcard.auto .swc-box { display: none; }
+.swcard.min .swc-mini, .swcard.auto .swc-mini { display: inline-flex; }
+.swcard.busy.auto .swc-box { display: flex; } /* đang cập nhật: hiện lại thẻ có chữ "Đang cập nhật…" */
+.swcard.busy.auto .swc-mini { display: none; }
+.swcard.busy { opacity: 0.85; }
 /* thanh dọc: body đã lùi --side + lề tai thỏ bên trái → .wrap không cộng lề tai thỏ lần nữa */
 @media (min-width: 640px) and (orientation: landscape) {
   .wrap:not(.tb) { padding-left: 16px; }
