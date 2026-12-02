@@ -61,6 +61,11 @@
   + menu nhấn giữ trên nút / thẻ / thanh mục / ô viết / ảnh (chữ nội dung, ô gõ, `.giai .gv`, `.note .nt`, `.fc .sent` vẫn bôi đen được);
   `theme-color` sáng #ffffff / tối #18202a (meta media); thanh dọc không cộng lề tai thỏ 2 lần (`.wrap:not(.tb)`). Manifest `shortcuts`: Ôn tập
   `#on`, Tập viết `#viet`, Tra cứu `#tra` (nhấn giữ biểu tượng app). Không thuộc `S`, không đọc / ghi Firestore.
+- MÀN "TIẾN ĐỘ & CÀI ĐẶT" CHIA 5 TAB (người dùng yêu cầu 02/12/2026; `vSettings`, `CD_TABS`/`CD_OF` trong app.js, thanh `nav.tabs1.cdtabs`): `#caidat` Tiến độ
+  (lịch trình, 14 ngày, kỷ lục trò chơi) · `#caidat-ky` Kỳ học & kế hoạch (Chọn kỳ, bộ thủ, ẩn Chung, chữ/từ mới) · `#caidat-tk` Tài khoản & sao lưu (tài khoản
+  + Hai vai, đồng bộ, bản sao lưu, mã, thẻ đỏ `.cdbad` "Xóa toàn bộ tiến độ") · `#caidat-app` Ứng dụng (cách tập viết, cài app, âm thanh, thanh mục, hình sách) ·
+  `#caidat-gopy`. Địa chỉ cũ `-lich/-viet/-mang/-sach` mở đúng tab + cuộn tới thẻ. Đổi tab không chồng bước Quay lại (`navStk`). Thẻ cài đặt MỚI → đặt vào
+  đúng tab + thêm khóa vào `CD_OF` nếu cần địa chỉ riêng. Không thuộc `S`.
 - `app-data.json` = dữ liệu sinh từ `tools/` (chars, words, sents, rads, loaitu; `ltq` câu ví dụ loại từ theo kỳ;
   `exams` đề thi thử; `terms` các kỳ thi (tên đầy đủ / gọi tắt, đề thi thử, bảng loại từ, bộ câu); mục có `kt` = thuộc kỳ nào; `plan` cũ chỉ để bản app cũ còn chạy; `srcs` tên tài liệu; mục có `fo: 1` = thuộc kỳ thi đang ưu tiên). KHÔNG sửa tay.
 - `app-strokes.json` = đường giữa từng nét (Make Me a Hanzi, giấy phép Arphic: `strokes-LICENSE.txt`) để app TỰ CHẤM

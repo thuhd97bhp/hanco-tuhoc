@@ -575,6 +575,11 @@ button.lnk { background: none; border: 0; padding: 4px 0; font: inherit; font-we
 .tabs1 .btn { min-height: 42px; padding: 8px 16px; font-size: 0.97rem; font-weight: 700; border-radius: 10px; }
 .tabs1 .btn.primary, .tabs1 .btn[aria-current] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); box-shadow: 0 2px 6px rgba(20, 40, 70, 0.18); }
 .tabs2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -6px 0 14px 14px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 0 12px 12px 0; }
+/* Tiến độ & cài đặt: 5 tab (02/12/2026); màn hẹp bỏ đuôi tên tab; thẻ xóa tiến độ viền đỏ */
+.cdtabs .cdx { font-weight: inherit; }
+@media (max-width: 600px) { .cdtabs .cdx { display: none; } .cdtabs { gap: 6px; } .cdtabs .btn { padding: 8px 12px; } }
+.card.cdbad { margin-top: 14px; border-color: color-mix(in srgb, var(--seal) 45%, var(--line)); }
+.card.cdbad h2 { color: var(--seal); }
 .tabs2-lb { font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-right: 2px; }
 .tabs2 .btn { min-height: 32px; padding: 4px 12px; font-size: 0.82rem; font-weight: 600; border-radius: 999px; background: var(--surface); color: var(--muted); }
 .tabs2 .btn.primary, .tabs2 .btn[aria-current] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }

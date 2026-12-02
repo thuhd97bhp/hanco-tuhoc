@@ -2864,7 +2864,7 @@
       else if (k === "doi") avPick(sid);
       else if (k === "chon") avmPick();
       else if (k === "cu") avmUseOwn(mk);
-      else if (k === "tk") HC.go("caidat");
+      else if (k === "tk") HC.go("caidat-tk");
       else if (k === "gopy") HC.go("caidat-gopy");
       else if (k === "out") HC.fbSignOut(false).then(function (ok) { if (ok) toast("Đã đăng xuất. Tiến độ của bạn được cất riêng trên máy này"); });
     });
@@ -3305,7 +3305,7 @@
       "<li>Chốt lúc 12 giờ trưa thứ Hai tuần sau. Nhóm dưới 5 người: top 1 thăng hạng, không ai xuống; 5–7 người: top 1 thăng, 1 người cuối xuống; từ 8 người: khoảng 20% đầu thăng, 20% cuối xuống (vd 15 người: 3 thăng, 3 xuống; 20 người: 4 thăng, 4 xuống). Mỗi người thăng / xuống từ giải của chính mình.</li>" +
       "<li>Muốn thăng hạng còn cần đủ XP tối thiểu trong tuần: " + GD.slice(1, GD_N).map(function (g, i) { return g.t + " " + gdNeed(i + 1); }).join(" · ") + " XP. Cả tuần không có XP thì xuống 1 giải (trừ giải Đồng).</li></ul></details>";
     if (!me) {
-      box.innerHTML = '<div class="card"><p class="tkmsg">Bạn đang ẩn khỏi bảng xếp hạng nên không tham gia giải đấu. Giải của bạn được giữ nguyên. <a href="#caidat">Đổi ở Cài đặt → Hai vai của tôi</a>.</p></div>' + rules;
+      box.innerHTML = '<div class="card"><p class="tkmsg">Bạn đang ẩn khỏi bảng xếp hạng nên không tham gia giải đấu. Giải của bạn được giữ nguyên. <a href="#caidat-tk">Đổi ở Cài đặt → Hai vai của tôi</a>.</p></div>' + rules;
       return [];
     }
     var pool = gdPool(st, T), mo = gdOf(st, me), t = mo.t, mk = gdGk(st, mo, pool), U = Object.assign({}, (T && T.u) || {}), L = [], ts = {};
@@ -3450,7 +3450,7 @@
     cups.forEach(function (k) { cp[S.cup[k] - 1]++; });
     // quản trị: hiện vai đang dùng trên bảng xếp hạng (ẩn → vai quản trị) + lời nhắc đổi ở Cài đặt
     var mk = fb.user ? myKey("bx") || (isAdmin() && vaiGet().hv) || fb.user.uid : "", mt = fb.user ? (isAdmin() ? myName("bx") : avMyTen()) : "";
-    var vn = isAdmin() ? ' <a href="#caidat">Đổi ở Cài đặt → Hai vai của tôi</a>.' : "", vx = isAdmin() ? { hv: "Bảng xếp hạng đang hiện vai người học.", an: "Bạn đang ẩn khỏi bảng xếp hạng." }[vaiGet().bx] + vn : "Ảnh đại diện và tên hiển thị là những gì người khác thấy.";
+    var vn = isAdmin() ? ' <a href="#caidat-tk">Đổi ở Cài đặt → Hai vai của tôi</a>.' : "", vx = isAdmin() ? { hv: "Bảng xếp hạng đang hiện vai người học.", an: "Bạn đang ẩn khỏi bảng xếp hạng." }[vaiGet().bx] + vn : "Ảnh đại diện và tên hiển thị là những gì người khác thấy.";
     var me = fb.user ? '<div class="card"><div class="row avpf">' + avHTML(mk, mt, avMyV(mk), "xl", true) + '<div><h2>' + esc(mt) + '</h2><p class="sub">' + vx + "</p>" +
       (avCan() ? '<button class="btn sm" type="button" id="xhavc">' + (avMyV(mk) > 0 ? "Đổi ảnh đại diện" : "Tải ảnh đại diện lên") + "</button>" : "") + "</div></div></div>" : "";
     var gk = mk && BXH.gd ? gdOf(BXH.gd, mk).t : 0, glg = (S.rec && S.rec.lg) || 0;
@@ -6527,6 +6527,8 @@
   function navStk(h) {
     h = h || "home";
     if (h === "home") { NAV.stk = ["home"]; return; }
+    var t = NAV.stk[NAV.stk.length - 1] || "";
+    if (/^caidat(-|$)/.test(h) && /^caidat(-|$)/.test(t)) { NAV.stk[NAV.stk.length - 1] = h; return; } // đổi tab trong Tiến độ & cài đặt: không chồng thêm bước Quay lại
     var i = NAV.stk.lastIndexOf(h);
     if (i > 0) NAV.stk = NAV.stk.slice(0, i + 1); else NAV.stk.push(h);
     if (NAV.stk.length > 30) NAV.stk = ["home"].concat(NAV.stk.slice(-29));
@@ -7822,76 +7824,98 @@
     if (!goiStandalone() || !goiOn()) return;
     goiStat().then(function (r) { if (r.k < r.n) tbxAdd("goi-goiy", "tt", "Tải toàn bộ bài học về máy để dùng app cả khi không có mạng (Cài đặt → Cài app & dùng không cần mạng).", "#caidat-mang"); }, function () { });
   }
+  // Màn "Tiến độ & cài đặt" chia 5 tab (người dùng yêu cầu 02/12/2026 — trước đó 12 thẻ dồn 1 trang): #caidat = Tiến độ · #caidat-ky = Kỳ học & kế hoạch ·
+  // #caidat-tk = Tài khoản & sao lưu · #caidat-app = Ứng dụng · #caidat-gopy = Góp ý. Địa chỉ cũ vẫn chạy (CD_OF: mở đúng tab rồi cuộn tới thẻ).
+  // Chỉ đổi chỗ đặt các thẻ; mã xử lý từng nút giữ nguyên. Không thuộc S. Đổi tab không chồng lịch sử Quay lại (navStk).
+  var CD_TABS = [["", "Tiến độ", ""], ["ky", "Kỳ học", " &amp; kế hoạch"], ["tk", "Tài khoản", " &amp; sao lưu"], ["app", "Ứng dụng", ""], ["gopy", "Góp ý", ""]];
+  var CD_OF = { "": "", lich: "", ky: "ky", tk: "tk", app: "app", viet: "app", mang: "app", sach: "app", gopy: "gopy" };
   function vSettings(v, args) {
-    var sync = remote.status === "synced" ? "Tiến độ đang được lưu vào tài khoản Claude của bạn, nên mở app trên máy tính hay điện thoại (cùng tài khoản) đều thấy cùng tiến độ." : remote.status === "error" ? "Chưa lưu được lên tài khoản lúc này; tiến độ vẫn được giữ trên trình duyệt này và sẽ thử lưu lại." : "Tiến độ đang lưu trên trình duyệt này. Hãy sao lưu thường xuyên bằng mã bên dưới.";
-    var last = Object.keys(S.log).map(Number).sort(function (a, b) { return b - a; }).slice(0, 14);
-    v.innerHTML = '<h1>Tiến độ &amp; cài đặt</h1><div class="card" id="ky" style="margin-bottom:14px"></div><div class="card hero" id="lich" style="margin-bottom:14px"></div><div class="cols2"><div class="card"><h2>Lưu tiến độ</h2><p class="sub">' + sync + '</p>' + (fb.on ? '<div class="row" style="margin:8px 0">' + (fb.user ? '<button class="btn" id="fbnow">Đồng bộ ngay</button><button class="btn" id="fbbk">Xem bản sao lưu</button><button class="btn ghost" id="fbout">Đăng xuất</button><button class="btn ghost" id="fbwipe">Đăng xuất và xóa tiến độ khỏi máy này</button>' : '<button class="btn primary" id="fbin3">Đăng nhập bằng Google</button>') + '</div>' + (fb.user ? '<p class="sub">Dùng chung máy với người khác: "Đăng xuất" cất tiến độ của bạn riêng trên máy này (lần sau đăng nhập có ngay); người khác đăng nhập sẽ dùng tiến độ của họ, không gộp với của bạn.</p>' : "") + '<div id="bklist"></div>' : "") + '<h3>Sao lưu thủ công bằng mã</h3><p class="sub">Bấm Sao chép để lấy mã tiến độ. Ở máy khác, dán mã vào ô rồi bấm Khôi phục.</p><textarea id="bk" aria-label="Mã sao lưu"></textarea><div class="row" style="margin-top:8px"><button class="btn" id="cp">Sao chép mã</button><button class="btn" id="im">Khôi phục từ mã đã dán</button></div></div>' +
-      '<div class="card"><h2>Kế hoạch</h2><p class="sub">Lộ trình từng kỳ chọn ở khung "Chọn kỳ học" phía trên. Bộ thủ học ở mục Chung, theo ngày bạn muốn học xong cả 214 bộ.</p><div class="field"><label for="bo">Học xong 214 bộ thủ trước ngày</label><div class="row"><input id="bo" type="date" value="' + (HC.boInfo().e != null ? ymd(HC.boInfo().e) : "") + '"><button class="btn sm ghost" type="button" id="bo0"' + (HC.boInfo().e != null ? "" : " disabled") + '>Dùng lịch mặc định</button></div><small class="muted" id="boinf"></small></div><label class="row" style="margin-top:6px"><input type="checkbox" id="anchung"' + (S.set.anChung ? " checked" : "") + '> Ẩn phần Chung ở Việc hôm nay (bộ thủ, ôn tập chung) khi đang học kỳ</label><small class="muted">Khi ẩn, các con số chỉ tính các kỳ bạn đang học. Những gì đã học vẫn giữ nguyên. Không học kỳ nào thì phần Chung luôn hiện.</small><p class="sub" style="margin-top:10px">Hai ô dưới đây = số chữ, từ mới mỗi ngày khi bạn không học kỳ nào (hoặc các kỳ đã thi xong).</p><div class="row"><div class="field"><label for="nc">Chữ mới / ngày khi không học kỳ nào</label><input id="nc" type="number" min="5" max="60" value="' + S.set.newC + '"></div><div class="field"><label for="nw">Từ mới / ngày khi không học kỳ nào</label><input id="nw" type="number" min="5" max="60" value="' + S.set.newW + '"></div></div><label class="row" style="margin-top:10px"><input type="checkbox" id="snd"' + (S.set.sound ? " checked" : "") + '> Âm thanh (trả lời đúng / sai, cộng điểm, lên cấp)</label></div>' +
-      '<div class="card"><h2>14 ngày gần nhất</h2><table class="t"><thead><tr><th>Ngày</th><th>Học mới</th><th>Lượt ôn</th><th>XP</th></tr></thead><tbody>' + (last.length ? last.map(function (d) { var l = S.log[d]; return "<tr><td>" + dateOf(d) + '</td><td class="num">' + (l.n || 0) + '</td><td class="num">' + (l.r || 0) + '</td><td class="num">' + (l.x || 0) + "</td></tr>"; }).join("") : '<tr><td colspan="4" class="muted">Chưa có buổi học nào.</td></tr>') + '</tbody></table></div>' +
-      '<div class="card"><h2>Kỷ lục trò chơi</h2><table class="t"><tbody>' + HC.games.map(function (g) { return "<tr><td>" + esc(g.name) + '</td><td class="num">' + (S.best[g.id] != null ? S.best[g.id] : "—") + "</td></tr>"; }).join("") + '</tbody></table><h3>Xóa toàn bộ tiến độ</h3><div id="rz"><button class="btn bad" id="reset">Xóa và học lại từ đầu</button></div></div><div class="card" id="sach-set"></div></div>';
-    if (fb.user) { // thẻ tài khoản đứng đầu lưới thẻ (quản trị: tab Quản trị riêng)
-      var cg0 = $(".cols2", v);
-      if (cg0) { cg0.insertAdjacentHTML("afterbegin", '<div class="card" id="tk-set"></div>'); tkCard($("#tk-set", v)); }
-    }
-    var cg = $(".cols2", v); if (cg) cg.insertAdjacentHTML("beforeend", '<div class="card"><h2>Thanh mục</h2><p class="sub">Đổi vị trí các mục trên thanh menu cho hợp cách học của bạn (lưu riêng trên máy này). Ở màn hẹp, các mục đầu hiện trên thanh, các mục sau nằm trong nút ».</p><button class="btn" type="button" data-msort>⇅ Sắp xếp thanh mục</button></div>');
-    if (cg) { // chế độ tập viết (người dùng yêu cầu 27/11/2026) — lưu riêng từng máy
-      var vm = vietMode();
-      cg.insertAdjacentHTML("afterbegin", '<div class="card" id="viet-set"><h2>Cách tập viết</h2><p class="sub">Chọn cách tập ở mọi phần viết chữ Hán (Tập viết, trò “Viết trên màn hình”, viết câu, kho khó, thi thử).</p>' +
+    var a0 = (args && args[0]) || "", tab = CD_OF.hasOwnProperty(a0) ? CD_OF[a0] : "";
+    var h = '<h1>Tiến độ &amp; cài đặt</h1><nav class="tabs1 cdtabs" aria-label="Các phần của Tiến độ &amp; cài đặt">' + CD_TABS.map(function (t) {
+      var on = t[0] === tab;
+      return '<a class="btn' + (on ? " primary" : "") + '" href="#caidat' + (t[0] ? "-" + t[0] : "") + '"' + (on ? ' aria-current="page"' : "") + ">" + t[1] + (t[2] ? '<span class="cdx">' + t[2] + "</span>" : "") + "</a>";
+    }).join("") + "</nav>";
+    if (tab === "") { // TIẾN ĐỘ: lịch trình + tiến độ, nhật ký 14 ngày, kỷ lục trò chơi
+      var last = Object.keys(S.log).map(Number).sort(function (a, b) { return b - a; }).slice(0, 14);
+      h += '<div class="card hero" id="lich" style="margin-bottom:14px"></div><div class="cols2">' +
+        '<div class="card"><h2>14 ngày gần nhất</h2><table class="t"><thead><tr><th>Ngày</th><th>Học mới</th><th>Lượt ôn</th><th>XP</th></tr></thead><tbody>' + (last.length ? last.map(function (d) { var l = S.log[d]; return "<tr><td>" + dateOf(d) + '</td><td class="num">' + (l.n || 0) + '</td><td class="num">' + (l.r || 0) + '</td><td class="num">' + (l.x || 0) + "</td></tr>"; }).join("") : '<tr><td colspan="4" class="muted">Chưa có buổi học nào.</td></tr>') + '</tbody></table></div>' +
+        '<div class="card"><h2>Kỷ lục trò chơi</h2><table class="t"><tbody>' + HC.games.map(function (g) { return "<tr><td>" + esc(g.name) + '</td><td class="num">' + (S.best[g.id] != null ? S.best[g.id] : "—") + "</td></tr>"; }).join("") + '</tbody></table></div></div>';
+    } else if (tab === "ky") { // KỲ HỌC & KẾ HOẠCH
+      h += '<div class="card" id="ky" style="margin-bottom:14px"></div>' +
+        '<div class="card"><h2>Kế hoạch</h2><p class="sub">Lộ trình từng kỳ chọn ở khung "Chọn kỳ học" phía trên. Bộ thủ học ở mục Chung, theo ngày bạn muốn học xong cả 214 bộ.</p><div class="field"><label for="bo">Học xong 214 bộ thủ trước ngày</label><div class="row"><input id="bo" type="date" value="' + (HC.boInfo().e != null ? ymd(HC.boInfo().e) : "") + '"><button class="btn sm ghost" type="button" id="bo0"' + (HC.boInfo().e != null ? "" : " disabled") + '>Dùng lịch mặc định</button></div><small class="muted" id="boinf"></small></div><label class="row" style="margin-top:6px"><input type="checkbox" id="anchung"' + (S.set.anChung ? " checked" : "") + '> Ẩn phần Chung ở Việc hôm nay (bộ thủ, ôn tập chung) khi đang học kỳ</label><small class="muted">Khi ẩn, các con số chỉ tính các kỳ bạn đang học. Những gì đã học vẫn giữ nguyên. Không học kỳ nào thì phần Chung luôn hiện.</small><p class="sub" style="margin-top:10px">Hai ô dưới đây = số chữ, từ mới mỗi ngày khi bạn không học kỳ nào (hoặc các kỳ đã thi xong).</p><div class="row"><div class="field"><label for="nc">Chữ mới / ngày khi không học kỳ nào</label><input id="nc" type="number" min="5" max="60" value="' + S.set.newC + '"></div><div class="field"><label for="nw">Từ mới / ngày khi không học kỳ nào</label><input id="nw" type="number" min="5" max="60" value="' + S.set.newW + '"></div></div></div>';
+    } else if (tab === "tk") { // TÀI KHOẢN & SAO LƯU (vùng xóa tiến độ để riêng ở cuối)
+      var sync = remote.status === "synced" ? "Tiến độ đang được lưu vào tài khoản Claude của bạn, nên mở app trên máy tính hay điện thoại (cùng tài khoản) đều thấy cùng tiến độ." : remote.status === "error" ? "Chưa lưu được lên tài khoản lúc này; tiến độ vẫn được giữ trên trình duyệt này và sẽ thử lưu lại." : "Tiến độ đang lưu trên trình duyệt này. Hãy sao lưu thường xuyên bằng mã bên dưới.";
+      h += '<div class="cols2">' + (fb.user ? '<div class="card" id="tk-set"></div>' : "") +
+        '<div class="card"><h2>Lưu tiến độ</h2><p class="sub">' + sync + '</p>' + (fb.on ? '<div class="row" style="margin:8px 0">' + (fb.user ? '<button class="btn" id="fbnow">Đồng bộ ngay</button><button class="btn" id="fbbk">Xem bản sao lưu</button><button class="btn ghost" id="fbout">Đăng xuất</button><button class="btn ghost" id="fbwipe">Đăng xuất và xóa tiến độ khỏi máy này</button>' : '<button class="btn primary" id="fbin3">Đăng nhập bằng Google</button>') + '</div>' + (fb.user ? '<p class="sub">Dùng chung máy với người khác: "Đăng xuất" cất tiến độ của bạn riêng trên máy này (lần sau đăng nhập có ngay); người khác đăng nhập sẽ dùng tiến độ của họ, không gộp với của bạn.</p>' : "") + '<div id="bklist"></div>' : "") + '<h3>Sao lưu thủ công bằng mã</h3><p class="sub">Bấm Sao chép để lấy mã tiến độ. Ở máy khác, dán mã vào ô rồi bấm Khôi phục.</p><textarea id="bk" aria-label="Mã sao lưu"></textarea><div class="row" style="margin-top:8px"><button class="btn" id="cp">Sao chép mã</button><button class="btn" id="im">Khôi phục từ mã đã dán</button></div></div></div>' +
+        '<div class="card cdbad"><h2>Xóa toàn bộ tiến độ</h2><p class="sub">Xóa hết chữ đã học, XP, huy hiệu trên máy này để học lại từ đầu. Không hoàn tác được.</p><div id="rz"><button class="btn bad" id="reset">Xóa và học lại từ đầu</button></div></div>';
+    } else if (tab === "app") { // ỨNG DỤNG: cách tập viết, cài app, âm thanh, thanh mục, hình trang sách
+      var vm = vietMode(); // chế độ tập viết (người dùng yêu cầu 27/11/2026) — lưu riêng từng máy
+      h += '<div class="cols2"><div class="card" id="viet-set"><h2>Cách tập viết</h2><p class="sub">Chọn cách tập ở mọi phần viết chữ Hán (Tập viết, trò “Viết trên màn hình”, viết câu, kho khó, thi thử).</p>' +
         '<label class="vopt"><input type="radio" name="vmode" value="gt"' + (vm === "gt" ? " checked" : "") + '><span><b>Viết gián tiếp — ra giấy (mặc định)</b><span class="muted">App chỉ cho âm, nghĩa và số chữ (không hiện chữ Hán nào). Bạn viết ra giấy hoặc bất cứ đâu, bấm Xem đáp án rồi tự chấm Đúng / Sai; app lưu lại để xếp lịch ôn hợp với bạn. Muốn viết trên màn hình thì bấm "Mở bảng viết" ngay tại chỗ.</span></span></label>' +
         '<label class="vopt"><input type="radio" name="vmode" value="tt"' + (vm === "tt" ? " checked" : "") + '><span><b>Viết trực tiếp trên màn hình</b><span class="muted">Viết bằng bút cảm ứng, ngón tay hoặc chuột vào ô viết, app tự chấm. Vẫn có nút "Tự chấm" nếu bạn muốn tự so và chấm.</span></span></label>' +
-        '<p class="muted" style="font-size:0.88rem;margin-top:8px"><b>Lưu ý:</b> cài đặt này chỉ lưu trên máy này. Mỗi máy (điện thoại, máy tính bảng, máy tính) chọn riêng; đổi ở máy này không làm đổi máy khác. Máy chưa chọn thì dùng viết gián tiếp.</p></div>');
+        '<p class="muted" style="font-size:0.88rem;margin-top:8px"><b>Lưu ý:</b> cài đặt này chỉ lưu trên máy này. Mỗi máy (điện thoại, máy tính bảng, máy tính) chọn riêng; đổi ở máy này không làm đổi máy khác. Máy chưa chọn thì dùng viết gián tiếp.</p></div>' +
+        '<div class="card" id="mang-set"></div>' +
+        '<div class="card"><h2>Âm thanh</h2><label class="row"><input type="checkbox" id="snd"' + (S.set.sound ? " checked" : "") + '> Âm thanh (trả lời đúng / sai, cộng điểm, lên cấp)</label></div>' +
+        '<div class="card"><h2>Thanh mục</h2><p class="sub">Đổi vị trí các mục trên thanh menu cho hợp cách học của bạn (lưu riêng trên máy này). Ở màn hẹp, các mục đầu hiện trên thanh, các mục sau nằm trong nút ».</p><button class="btn" type="button" data-msort>⇅ Sắp xếp thanh mục</button></div>' +
+        '<div class="card" id="sach-set"></div></div>';
+    } else { // GÓP Ý CHO APP (29/11/2026)
+      h += '<div class="card" id="gopy-set"></div>';
+    }
+    v.innerHTML = h;
+    var scr = { lich: "#lich", viet: "#viet-set", mang: "#mang-set", sach: "#sach-set" }[a0];
+    if (scr) HC.later(function () { var el = $(scr, v); if (el) el.scrollIntoView(); }, 0);
+
+    if (tab === "") { bindSched($("#lich", v)); return; }
+    if (tab === "ky") {
+      planPick($("#ky", v), function () { route(); });
+      var boInf = function () { // dòng giải thích dưới ô ngày học xong bộ thủ
+        var I = HC.boInfo(), el = $("#boinf", v); if (!el) return;
+        el.textContent = !I.left ? "Bạn đã học hết 214 bộ thủ." : I.e == null ? "Chưa đặt ngày: app dùng lịch mặc định (khoảng 5 tuần từ ngày bắt đầu dùng app). Còn " + I.left + " bộ chưa học."
+          : "Còn " + I.left + " bộ chưa học → khoảng " + I.per + " bộ mỗi ngày" + (I.e < today() ? " (đã qua ngày đặt: học dồn, tối đa " + I.cap + " bộ / ngày)." : Math.ceil(I.left / Math.max(1, I.e - today() + 1)) > I.cap ? " (tối đa " + I.cap + " bộ / ngày nên sẽ xong sau ngày đặt — hãy chọn ngày muộn hơn)." : ".");
+      };
+      boInf();
+      $("#bo", v).onchange = function () { var d = fromYmd(this.value); if (d == null) { S.set.bo = 0; } else S.set.bo = Math.max(today(), d); this.value = S.set.bo ? ymd(S.set.bo) : ""; $("#bo0", v).disabled = !S.set.bo; S.upd = Date.now(); save(); boInf(); renderMenu(); };
+      $("#anchung", v).onchange = function () { HC.setChung(this.checked, true); };
+      $("#bo0", v).onclick = function () { S.set.bo = 0; $("#bo", v).value = ""; this.disabled = true; S.upd = Date.now(); save(); boInf(); renderMenu(); };
+      $("#nc", v).onchange = function () { S.set.newC = Math.max(5, Math.min(60, +this.value || 20)); save(); };
+      $("#nw", v).onchange = function () { S.set.newW = Math.max(5, Math.min(60, +this.value || 17)); save(); };
+      return;
+    }
+    if (tab === "tk") {
+      if (fb.user) tkCard($("#tk-set", v)); // thẻ tài khoản (quản trị: + Hai vai, đổi mật khẩu)
+      var e1 = $("#fbin3", v); if (e1) e1.onclick = HC.fbSignIn;
+      var e2 = $("#fbnow", v); if (e2) e2.onclick = function () { fbNow().then(function () { toast(fb.status === "ok" ? "Đã đồng bộ" : "Chưa đồng bộ được, kiểm tra mạng"); }); };
+      var e3 = $("#fbout", v); if (e3) e3.onclick = function () { e3.disabled = true; HC.fbSignOut(false).then(function (r) { if (r) toast("Đã đăng xuất. Tiến độ của bạn được cất riêng trên máy này"); else e3.disabled = false; }); };
+      var e5 = $("#fbwipe", v); if (e5) e5.onclick = function () {
+        if (!confirm("Đăng xuất và xóa tiến độ của bạn khỏi máy này? Tiến độ vẫn còn trên tài khoản: đăng nhập lại là có.")) return;
+        e5.disabled = true; HC.fbSignOut(true).then(function (r) { if (r) toast("Đã đăng xuất và xóa tiến độ của bạn khỏi máy này"); else e5.disabled = false; });
+      };
+      var e4 = $("#fbbk", v); if (e4) e4.onclick = function () {
+        $("#bklist", v).innerHTML = '<p class="sub">Đang tải…</p>';
+        HC.fbBackups().then(function (list) {
+          if (!list.length) { $("#bklist", v).innerHTML = '<p class="sub">Chưa có bản sao lưu.</p>'; return; }
+          $("#bklist", v).innerHTML = '<table class="t"><tbody>' + list.map(function (b, i) { var n = 0; try { n = Object.keys(JSON.parse(b.data).it).length; } catch (e) { } return "<tr><td>" + esc(b.id) + '</td><td class="num">' + n + ' mục đã học</td><td><button class="btn sm" data-rs="' + i + '">Khôi phục</button></td></tr>'; }).join("") + "</tbody></table>";
+          $$("[data-rs]", v).forEach(function (btn) { btn.onclick = function () {
+            var b = list[+btn.getAttribute("data-rs")];
+            btn.parentNode.innerHTML = '<span>Thay tiến độ hiện tại bằng bản ' + esc(b.id) + '?</span> <button class="btn sm bad" data-yes>Khôi phục</button> <button class="btn sm" data-no>Thôi</button>';
+            $("[data-yes]", v).onclick = function () { HC.fbRestore(b.data).then(function () { toast("Đã khôi phục bản " + b.id); route(); }); };
+            $("[data-no]", v).onclick = function () { route(); };
+          }; });
+        }).catch(function () { $("#bklist", v).innerHTML = '<p class="sub">Không tải được bản sao lưu.</p>'; });
+      };
+      $("#cp", v).onclick = function () { var t = JSON.stringify(S); $("#bk", v).value = t; var ta = $("#bk", v); if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { toast("Đã sao chép mã tiến độ"); }, function () { ta.select(); toast("Hãy bấm Ctrl+C để sao chép"); }); else { ta.select(); toast("Hãy bấm Ctrl+C để sao chép"); } };
+      $("#im", v).onclick = function () { try { var o = JSON.parse($("#bk", v).value); if (!o || !o.it) throw 0; S = normalize(o); S.upd = Date.now(); save(); toast("Đã khôi phục tiến độ"); route(); } catch (e) { toast("Mã không hợp lệ. Hãy dán đúng toàn bộ mã đã sao chép."); } };
+      $("#reset", v).onclick = function () { $("#rz", v).innerHTML = '<p>Xóa hết chữ đã học, XP, huy hiệu? Không hoàn tác được.</p><div class="row"><button class="btn bad" id="yes">Xóa hết</button><button class="btn" id="no">Giữ lại</button></div>'; $("#yes", v).onclick = function () { S = blank(); save(); toast("Đã xóa tiến độ"); HC.go("home"); }; $("#no", v).onclick = function () { route(); }; };
+      return;
+    }
+    if (tab === "app") {
       $$('[name="vmode"]', v).forEach(function (r) { r.onchange = function () { vietSet(this.value); toast(this.value === "tt" ? "Đã chọn viết trực tiếp trên màn hình (cho máy này)" : "Đã chọn viết gián tiếp — ra giấy (cho máy này)"); }; });
+      goiCard($("#mang-set", v)); // cài app + dùng không cần mạng (02/12/2026)
+      $("#snd", v).onchange = function () { S.set.sound = this.checked; save(); };
+      sachSettings($("#sach-set", v));
+      return;
     }
-    if (args && args[0] === "viet") HC.later(function () { var el = $("#viet-set", v); if (el) el.scrollIntoView(); }, 0);
-    if (cg) { // cài app + dùng không cần mạng (02/12/2026) — ngay sau "Cách tập viết"
-      var vs = $("#viet-set", v);
-      if (vs) vs.insertAdjacentHTML("afterend", '<div class="card" id="mang-set"></div>'); else cg.insertAdjacentHTML("afterbegin", '<div class="card" id="mang-set"></div>');
-      goiCard($("#mang-set", v));
-    }
-    if (args && args[0] === "mang") HC.later(function () { var el = $("#mang-set", v); if (el) el.scrollIntoView(); }, 0);
-    if (cg) { cg.insertAdjacentHTML("beforeend", '<div class="card" id="gopy-set"></div>'); gopyCard($("#gopy-set", v)); } // góp ý cho app (29/11/2026)
-    if (args && args[0] === "gopy") HC.later(function () { var el = $("#gopy-set", v); if (el) el.scrollIntoView(); }, 0);
-    var redraw = bindSched($("#lich", v));
-    planPick($("#ky", v), function () { route(); });
-    if (args && args[0] === "ky") HC.later(function () { var el = $("#ky", v); if (el) el.scrollIntoView(); }, 0);
-    if (args && args[0] === "lich") HC.later(function () { var el = $("#lich", v); if (el) el.scrollIntoView(); }, 0);
-    sachSettings($("#sach-set", v));
-    if (args && args[0] === "sach") HC.later(function () { var el = $("#sach-set", v); if (el) el.scrollIntoView(); }, 0);
-    var e1 = $("#fbin3", v); if (e1) e1.onclick = HC.fbSignIn;
-    var e2 = $("#fbnow", v); if (e2) e2.onclick = function () { fbNow().then(function () { toast(fb.status === "ok" ? "Đã đồng bộ" : "Chưa đồng bộ được, kiểm tra mạng"); }); };
-    var e3 = $("#fbout", v); if (e3) e3.onclick = function () { e3.disabled = true; HC.fbSignOut(false).then(function (r) { if (r) toast("Đã đăng xuất. Tiến độ của bạn được cất riêng trên máy này"); else e3.disabled = false; }); };
-    var e5 = $("#fbwipe", v); if (e5) e5.onclick = function () {
-      if (!confirm("Đăng xuất và xóa tiến độ của bạn khỏi máy này? Tiến độ vẫn còn trên tài khoản: đăng nhập lại là có.")) return;
-      e5.disabled = true; HC.fbSignOut(true).then(function (r) { if (r) toast("Đã đăng xuất và xóa tiến độ của bạn khỏi máy này"); else e5.disabled = false; });
-    };
-    var e4 = $("#fbbk", v); if (e4) e4.onclick = function () {
-      $("#bklist", v).innerHTML = '<p class="sub">Đang tải…</p>';
-      HC.fbBackups().then(function (list) {
-        if (!list.length) { $("#bklist", v).innerHTML = '<p class="sub">Chưa có bản sao lưu.</p>'; return; }
-        $("#bklist", v).innerHTML = '<table class="t"><tbody>' + list.map(function (b, i) { var n = 0; try { n = Object.keys(JSON.parse(b.data).it).length; } catch (e) { } return "<tr><td>" + esc(b.id) + '</td><td class="num">' + n + ' mục đã học</td><td><button class="btn sm" data-rs="' + i + '">Khôi phục</button></td></tr>'; }).join("") + "</tbody></table>";
-        $$("[data-rs]", v).forEach(function (btn) { btn.onclick = function () {
-          var b = list[+btn.getAttribute("data-rs")];
-          btn.parentNode.innerHTML = '<span>Thay tiến độ hiện tại bằng bản ' + esc(b.id) + '?</span> <button class="btn sm bad" data-yes>Khôi phục</button> <button class="btn sm" data-no>Thôi</button>';
-          $("[data-yes]", v).onclick = function () { HC.fbRestore(b.data).then(function () { toast("Đã khôi phục bản " + b.id); route(); }); };
-          $("[data-no]", v).onclick = function () { route(); };
-        }; });
-      }).catch(function () { $("#bklist", v).innerHTML = '<p class="sub">Không tải được bản sao lưu.</p>'; });
-    };
-    $("#cp", v).onclick = function () { var t = JSON.stringify(S); $("#bk", v).value = t; var ta = $("#bk", v); if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { toast("Đã sao chép mã tiến độ"); }, function () { ta.select(); toast("Hãy bấm Ctrl+C để sao chép"); }); else { ta.select(); toast("Hãy bấm Ctrl+C để sao chép"); } };
-    $("#im", v).onclick = function () { try { var o = JSON.parse($("#bk", v).value); if (!o || !o.it) throw 0; S = normalize(o); S.upd = Date.now(); save(); toast("Đã khôi phục tiến độ"); route(); } catch (e) { toast("Mã không hợp lệ. Hãy dán đúng toàn bộ mã đã sao chép."); } };
-    function boInf() { // dòng giải thích dưới ô ngày học xong bộ thủ
-      var I = HC.boInfo(), el = $("#boinf", v); if (!el) return;
-      el.textContent = !I.left ? "Bạn đã học hết 214 bộ thủ." : I.e == null ? "Chưa đặt ngày: app dùng lịch mặc định (khoảng 5 tuần từ ngày bắt đầu dùng app). Còn " + I.left + " bộ chưa học."
-        : "Còn " + I.left + " bộ chưa học → khoảng " + I.per + " bộ mỗi ngày" + (I.e < today() ? " (đã qua ngày đặt: học dồn, tối đa " + I.cap + " bộ / ngày)." : Math.ceil(I.left / Math.max(1, I.e - today() + 1)) > I.cap ? " (tối đa " + I.cap + " bộ / ngày nên sẽ xong sau ngày đặt — hãy chọn ngày muộn hơn)." : ".");
-    }
-    boInf();
-    $("#bo", v).onchange = function () { var d = fromYmd(this.value); if (d == null) { S.set.bo = 0; } else S.set.bo = Math.max(today(), d); this.value = S.set.bo ? ymd(S.set.bo) : ""; $("#bo0", v).disabled = !S.set.bo; S.upd = Date.now(); save(); boInf(); renderMenu(); };
-    $("#anchung", v).onchange = function () { HC.setChung(this.checked, true); };
-    $("#bo0", v).onclick = function () { S.set.bo = 0; $("#bo", v).value = ""; this.disabled = true; S.upd = Date.now(); save(); boInf(); renderMenu(); };
-    $("#nc", v).onchange = function () { S.set.newC = Math.max(5, Math.min(60, +this.value || 20)); save(); redraw(); };
-    $("#nw", v).onchange = function () { S.set.newW = Math.max(5, Math.min(60, +this.value || 17)); save(); redraw(); };
-    $("#snd", v).onchange = function () { S.set.sound = this.checked; save(); };
-    $("#reset", v).onclick = function () { $("#rz", v).innerHTML = '<p>Xóa hết chữ đã học, XP, huy hiệu? Không hoàn tác được.</p><div class="row"><button class="btn bad" id="yes">Xóa hết</button><button class="btn" id="no">Giữ lại</button></div>'; $("#yes", v).onclick = function () { S = blank(); save(); toast("Đã xóa tiến độ"); HC.go("home"); }; $("#no", v).onclick = function () { route(); }; };
+    gopyCard($("#gopy-set", v));
   }
 
   // ---------- GAMES hub / EXAM (định nghĩa ở games.js) ----------
